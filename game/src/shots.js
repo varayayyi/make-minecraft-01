@@ -1,5 +1,4 @@
-// Deterministic staging for the four required screenshots. Everything shown is
-// the shipped game: the same world, textures, viewmodel, HUD and particles.
+// Deterministic staging for the four screenshots: the shipped game itself.
 import { clamp } from './core.js';
 
 function aim(camera, pos, target, roll = 0) {
@@ -31,7 +30,6 @@ export function stageShot(game, name) {
   game.freezeParticles = true;
   game.viewmodel.freezeSwing = false;
   game.viewmodel.swingT = 1;
-  fov(game, 70);
 
   if (name === 'cover') {
     hud.el.hud.classList.add('dimmed');

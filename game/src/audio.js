@@ -5,7 +5,6 @@ export class Soundscape {
     this.master = null;
     this.noise = null;
     this.ready = false;
-    this.muted = false;
     this.lastStep = 0;
   }
 
@@ -29,7 +28,6 @@ export class Soundscape {
     comp.connect(master);
     master.connect(ctx.destination);
     this.master = comp;
-    this.out = master;
 
     // Shared noise buffer.
     const len = Math.floor(ctx.sampleRate * 1.6);
@@ -78,6 +76,13 @@ export class Soundscape {
 
   now() { return this.ctx ? this.ctx.currentTime : 0; }
 
+  // Attack/decay shape shared by every one-shot.
+  envelope(g, t, gain, attack, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+
   noiseBurst({ dur = 0.15, freq = 1200, q = 0.8, gain = 0.4, sweepTo = null, type = 'bandpass', delay = 0, attack = 0.005 }) {
     if (!this.ready) return;
     const ctx = this.ctx, t = this.now() + delay;
@@ -90,9 +95,7 @@ export class Soundscape {
     if (sweepTo) filter.frequency.exponentialRampToValueAtTime(Math.max(40, sweepTo), t + dur);
     filter.Q.value = q;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    this.envelope(g, t, gain, attack, dur);
     src.connect(filter); filter.connect(g); g.connect(this.master);
     src.start(t); src.stop(t + dur + 0.02);
   }
@@ -105,9 +108,7 @@ export class Soundscape {
     osc.frequency.setValueAtTime(freq, t);
     if (to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(gain, t + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    this.envelope(g, t, gain, attack, dur);
     osc.connect(g); g.connect(this.master);
     osc.start(t); osc.stop(t + dur + 0.03);
   }

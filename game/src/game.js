@@ -1,5 +1,4 @@
-// VoxelShift v3 — game orchestration. Builds the renderer, world and player,
-// then runs the mining / sky-road / shard-collecting loop.
+// VoxelShift v3 — game orchestration: renderer, world, player, game loop.
 import { createWorld, BLOCK, DEFS, CITADEL, SHARDS, AETHER_DRAFTS } from './world.js';
 import { buildAtlas } from './textures.js';
 import { createEnvironment } from './environment.js';
@@ -28,6 +27,17 @@ function haloTexture(
   return new THREE.CanvasTexture(c);
 }
 
+// An open-ended additive cylinder: beacon shafts and aether draft shells.
+function glowCylinder(top, bottom, height, color, opacity, segments) {
+  return new THREE.Mesh(
+    new THREE.CylinderGeometry(top, bottom, height, segments, 1, true),
+    new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    })
+  );
+}
+
 export class Game {
   constructor({ canvas, shot = null }) {
     this.canvas = canvas;
@@ -47,7 +57,6 @@ export class Game {
     this.raycaster = new THREE.Raycaster();
     this.frames = 0;
     this.shots = [];
-    this.shotExtraSwing = 0;
     this.freezeParticles = false;
     this.mouseRight = false;
     this.bridgeCooldown = 0;
@@ -127,27 +136,13 @@ export class Game {
   buildBeacon() {
     const group = new THREE.Group();
     group.position.set(CITADEL.x, CITADEL.crownY + 78, CITADEL.z);
-    const outer = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.4, 5.5, 156, 16, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0xffce7a, transparent: true, opacity: 0.13, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-      })
-    );
-    const inner = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 1.6, 156, 12, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0xfff0c8, transparent: true, opacity: 0.3, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-      })
-    );
+    const outer = glowCylinder(1.4, 5.5, 156, 0xffce7a, 0.13, 16);
+    const inner = glowCylinder(0.4, 1.6, 156, 0xfff0c8, 0.3, 12);
     group.add(outer, inner);
     this.scene.add(group);
     this.beacon = { group, outer, inner };
   }
 
-  // Aether drafts: glowing updraft columns. The glass shell and bright core
-  // read as fast-rising air; the sprite at the foot pools light on the ground.
   buildDrafts() {
     const glow = haloTexture(
       'rgba(255,255,255,1)',
@@ -159,20 +154,8 @@ export class Game {
       const h = spec.y1 - spec.y0;
       const group = new THREE.Group();
       group.position.set(spec.x, spec.y0 + h / 2, spec.z);
-      const shell = new THREE.Mesh(
-        new THREE.CylinderGeometry(spec.r, spec.r * 0.7, h, 16, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0x9fe9ff, transparent: true, opacity: 0.14, side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-        })
-      );
-      const core = new THREE.Mesh(
-        new THREE.CylinderGeometry(spec.r * 0.44, spec.r * 0.26, h, 12, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0xe8feff, transparent: true, opacity: 0.3, side: THREE.DoubleSide,
-          blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
-        })
-      );
+      const shell = glowCylinder(spec.r, spec.r * 0.7, h, 0x9fe9ff, 0.14, 16);
+      const core = glowCylinder(spec.r * 0.44, spec.r * 0.26, h, 0xe8feff, 0.3, 12);
       const foot = new THREE.Sprite(new THREE.SpriteMaterial({
         map: glow, color: 0x9fe9ff, transparent: true, opacity: 0.85,
         blending: THREE.AdditiveBlending, depthWrite: false,
@@ -185,8 +168,7 @@ export class Game {
     });
   }
 
-  // The updraft itself: +28 blocks/second at the base, easing to a gentle
-  // crest at the lip so the player floats off onto the first ruin tread.
+  // The updraft: +28 blocks/s at the base, easing at the lip onto tread one.
   applyDrafts() {
     const p = this.player;
     for (const d of AETHER_DRAFTS) {
@@ -194,13 +176,8 @@ export class Game {
       if (dx * dx + dz * dz > d.r * d.r) continue;
       if (p.pos.y < d.y0 || p.pos.y > d.y1) continue;
       const t = clamp((p.pos.y - d.y0) / (d.y1 - d.y0), 0, 1);
-      // Full +28 lift through the body of the column, easing to a soft crest at
-      // the lip so the player pops out above the first tread instead of
-      // shooting past it.
       const ease = clamp((t - 0.55) / 0.45, 0, 1);
       p.vel.y = 28 - 25 * ease * ease;
-      // The rising air cushions sideways drift, so a player who walks straight
-      // in is still carried up rather than slipping out the side.
       p.vel.x *= 0.75;
       p.vel.z *= 0.75;
       p.grounded = false;
@@ -384,7 +361,7 @@ export class Game {
         const by = Math.floor(origin.y + dir.y * 3.5);
         const bz = Math.floor(origin.z + dir.z * 3.5);
         if (!this.player.overlapsBlock(bx, by, bz) && by >= 0 && by < 160) {
-          this.world.setBlock(bx, by, bz, this.hud.blockId());
+          this.world.edit(bx, by, bz, this.hud.blockId());
           this.audio.place();
           this.particles.pop(bx + 0.5, by + 0.5, bz + 0.5, '#d0e0ff', 12);
         }
@@ -455,9 +432,6 @@ export class Game {
     this.mined++;
     this.debrisAt(hit, def, 26, 1.15);
     this.audio.mine(def.name);
-    if (hit.id === BLOCK.graviton) {
-      this.shards = Math.min(5, this.shards);
-    }
     this.hud.setAltitude(this.player.pos.y);
   }
 
@@ -466,9 +440,7 @@ export class Game {
     if (this.world.isSolid(x, y, z)) return;
     const b = this.player.bodyAABB();
     const overlapsXZ = x < b.x + b.r && x + 1 > b.x - b.r && z < b.z + b.r && z + 1 > b.z - b.r;
-    // Only reject blocks that would engulf the torso or head. A block at foot
-    // level (a one-block step) or placed downward at a cliff lip is legal, so
-    // players can bridge right beneath themselves without false rejections.
+    // Reject only torso/head-engulfing blocks, so bridging beneath works.
     const overlapsBody = y + 1 > b.y0 + 1.05 && y < b.y1 - 0.5;
     if (overlapsXZ && overlapsBody && hit.ny >= 0) return;
     const id = this.hud.blockId();
@@ -516,8 +488,6 @@ export class Game {
       }
     }
 
-    // Easy bridging: while crouching and holding right click, repeatedly place
-    // blocks forward along the edge for smooth gap bridging.
     if (this.started && !this.paused && !this.shot && this.mouseRight && (this.keys.ShiftLeft || this.keys.ShiftRight)) {
       if (this.bridgeCooldown <= 0) {
         this.interact(false);
@@ -526,7 +496,6 @@ export class Game {
     }
     this.bridgeCooldown = Math.max(0, this.bridgeCooldown - dt);
 
-    // Shards spin and bob.
     const t = this.elapsed;
     for (const s of this.shots) {
       if (s.taken) continue;
@@ -543,7 +512,6 @@ export class Game {
     this.updateDrafts(dt, t);
     this.env.update(dt, this.camera, t);
 
-    // Target highlight + contextual prompt.
     if (!this.shot) {
       const dir = this.player.getDirection(new THREE.Vector3());
       const origin = this.camera.position.clone();
@@ -577,7 +545,7 @@ export class Game {
       this.beacon.inner.material.opacity = 0.22 + pulse * 0.12;
     }
 
-    this.viewmodel.update(dt, this.player, t, this.shotExtraSwing);
+    this.viewmodel.update(dt, this.player, t);
   }
 
   render() {
@@ -600,7 +568,6 @@ export class Game {
     if (this.shot && this.frames === 3) window.__shotReady = true;
   }
 
-  // Freeze the simulation while a staged screenshot is taken.
   freeze() {
     this.player.frozen = true;
     this.paused = true;

@@ -1,5 +1,4 @@
-// The first-person hand: a chunky voxel forearm and a hand-built pickaxe,
-// rendered in its own scene so it never clips into the world.
+// The first-person hand: voxel forearm + pickaxe in their own scene.
 import { clamp, easeOutCubic } from './core.js';
 
 export class Viewmodel {
@@ -22,7 +21,6 @@ export class Viewmodel {
 
     const mat = (color) => new THREE.MeshLambertMaterial({ color });
 
-    // Forearm angling in from the bottom-right corner.
     const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.36, 0.19), mat(0x223a54));
     sleeve.position.set(0.17, -0.29, 0.21);
     sleeve.rotation.set(0.45, 0.12, -0.3);
@@ -43,10 +41,7 @@ export class Viewmodel {
     thumb.rotation.set(0.2, 0, -0.55);
     this.root.add(thumb);
 
-    // ---- Iconic Minecraft pickaxe -------------------------------------
-    // A square-profile wooden haft runs diagonally through the fist with a
-    // sharp, pixelated iron/diamond pick head across its top, held at the
-    // classic first-person 45-degree angle.
+    // The pickaxe: square wooden haft through the fist, pixel-stepped head.
     const pick = new THREE.Group();
     pick.position.set(0.03, -0.04, 0.0);
     pick.rotation.set(0.1, -0.16, 0.62);
@@ -72,13 +67,11 @@ export class Viewmodel {
     const steel = mat(0xd6e4ee);
     const diamond = mat(0x63d8ea);
 
-    // Collar that clamps the head onto the haft.
     const socket = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), ironDark);
     headPivot.add(socket);
     const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.042, 0.115), steel);
     band.position.set(0, 0.05, 0);
     headPivot.add(band);
-    // Pixel-stepped arms sweeping out and down to sharp tips.
     for (const side of [-1, 1]) {
       const arm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.082, 0.095), iron);
       arm.position.set(side * 0.12, 0.028, 0);
@@ -123,7 +116,7 @@ export class Viewmodel {
     if (this.swingT >= 1) this.swingT = 0;
   }
 
-  update(dt, player, time, extraSwing = 0) {
+  update(dt, player, time) {
     if (this.swingT < 1 && !this.freezeSwing) {
       this.swingT = clamp(this.swingT + dt / this.swingDur, 0, 1);
     }
@@ -138,7 +131,6 @@ export class Viewmodel {
     const idleX = Math.sin(time * 1.1) * 0.005;
     const idleY = Math.cos(time * 1.45) * 0.004;
 
-    // Swing keyframes: wind up, snap through, recover.
     let sx = 0, sy = 0, sz = 0, rz = 0.28, ry = -0.48;
     const t = this.swingT;
     let arc = 0;
@@ -151,11 +143,6 @@ export class Viewmodel {
       sz = Math.min(arc, 1.5) * 0.14;
       rz = 0.28 + arc * 0.5;
       ry = -0.48 + arc * 0.18;
-    }
-    if (extraSwing) {
-      arc += extraSwing;
-      sz += extraSwing * 0.1;
-      rz += extraSwing * 0.45;
     }
 
     this.root.position.set(

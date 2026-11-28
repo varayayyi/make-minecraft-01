@@ -1,5 +1,4 @@
-// Atmosphere: a shader sunrise dome, stars in the void, soft cloud sprites,
-// drifting motes and the warm key light. All generated, nothing downloaded.
+// Atmosphere: shader sunrise dome, stars, cloud sprites, motes, key light.
 import { mulberry32 } from './core.js';
 
 const SUN_DIR = new THREE.Vector3(-0.3, 0.16, -0.94).normalize();
@@ -66,13 +65,11 @@ function makeSky() {
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.34, h));
         col = mix(col, topColor, smoothstep(0.18, 0.9, h));
         col = mix(col, voidColor, smoothstep(0.0, -0.55, h));
-        // Warm haze pressed against the horizon.
         col = mix(col, vec3(1.02, 0.78, 0.66), exp(-abs(h) * 10.0) * 0.30);
         float s = max(dot(d, normalize(sunDir)), 0.0);
         col += sunColor * pow(s, 1400.0) * 3.2;
         col += sunColor * pow(s, 42.0) * 0.42;
         col += sunColor * pow(s, 5.0) * 0.10;
-        // Subtle banding glow so the sky is not a flat gradient.
         col += midColor * (0.05 * sin(d.x * 7.0 + d.z * 4.0) + 0.05);
         gl_FragColor = vec4(col, 1.0);
       }
@@ -94,7 +91,6 @@ function makeStars() {
     const theta = rnd() * Math.PI * 2;
     const r = 700;
     const s = Math.sqrt(1 - u * u);
-    // Bias stars away from the sunrise glare.
     let x = Math.cos(theta) * s, y = u, z = Math.sin(theta) * s;
     if (y < -0.62) y = -y * 0.9;
     pos[i * 3] = x * r; pos[i * 3 + 1] = y * r; pos[i * 3 + 2] = z * r;

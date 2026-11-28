@@ -98,6 +98,42 @@ describe('dossier', () => {
     expect(Buffer.byteLength(doc.text, 'utf8')).toBeLessThanOrEqual(120 * 1024);
   });
 
+  test('the dossier text holds every first-party source whole, with nothing cut', () => {
+    const text: string = JSON.parse(readFileSync(join(OUT, 'dossier.json'), 'utf8')).text;
+    // buildDossier signals truncation two ways: a trailing "[Cut at ...]" line when it
+    // drops files, and a "[N of this file's M lines not shown.]" note when it files one
+    // of them only partly.
+    expect(text).not.toContain('[Cut at');
+    expect(text).not.toContain('lines not shown.]');
+
+    const sections = [...text.matchAll(/^### game\/(\S+) \((\d+) lines?, (\d+) bytes\)$/gm)].map((m, i, all) => ({
+      path: m[1]!,
+      lines: Number(m[2]),
+      bytes: Number(m[3]),
+      body: text.slice(m.index! + m[0].length, i + 1 < all.length ? all[i + 1]!.index! : text.length),
+    }));
+
+    // Every first-party source gets its own section, so none was dropped, and the count
+    // matches the section count, so nothing else crept into the text either.
+    const sources = readGameTree(join(ROOT, 'game')).files.filter((f) => f.cls === 'source');
+    expect(sources.length).toBe(13);
+    expect(sections.map((s) => s.path).sort()).toEqual(sources.map((s) => s.path).sort());
+
+    for (const section of sections) {
+      const raw = readFileSync(join(ROOT, 'game', section.path), 'utf8');
+      const lines = section.body.split('\n');
+      // The opening fence line carries the language; the closing one is the bare token.
+      const fence = /^`+/.exec(lines[2]!)?.[0] ?? '';
+      const end = lines.lastIndexOf(fence);
+      expect(fence.length, `### ${section.path} is not fenced`).toBeGreaterThanOrEqual(3);
+      expect(end, `### ${section.path} has no closing fence`).toBeGreaterThan(2);
+      // The fenced body is the file verbatim, so the section is whole rather than a head.
+      expect(lines.slice(3, end).join('\n'), `### ${section.path} is not whole`).toBe(raw.replace(/\n$/, ''));
+      expect(section.lines).toBe(raw.split('\n').length - (raw.endsWith('\n') ? 1 : 0));
+      expect(section.bytes).toBe(Buffer.byteLength(raw, 'utf8'));
+    }
+  });
+
   test('output iterates the same dossier as a fresh build', () => {
     const fresh = buildDossier(OUT, {
       text_max_bytes: 120 * 1024,

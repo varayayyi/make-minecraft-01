@@ -1,5 +1,4 @@
-// Every texel in the game is painted here, at runtime, with canvas + a seeded
-// RNG. No image files, no network, no filters -- just 16x16 pixel art.
+// Every texel is painted here at runtime: canvas + seeded RNG, 16x16 pixel art.
 import { mulberry32 } from './core.js';
 
 const TILE = 16, COLS = 5, ROWS = 4, ATLAS = TILE * COLS;
@@ -29,7 +28,6 @@ function mix(hexA, hexB, t) {
   return `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)},${Math.round(a[1] + (b[1] - a[1]) * t)},${Math.round(a[2] + (b[2] - a[2]) * t)})`;
 }
 
-// A tile painter: gives the artist a 16x16 pixel put() and a seeded random.
 function paintTile(ctx, index, seed, fn) {
   const ox = (index % COLS) * TILE, oy = Math.floor(index / COLS) * TILE;
   const rnd = mulberry32(seed);
@@ -96,7 +94,6 @@ function paintStone(put, rnd) {
     const n = rnd();
     put(x, y, n > 0.86 ? '#a7abb3' : n > 0.55 ? '#8d9199' : n > 0.22 ? '#7d8189' : '#6e727a');
   }
-  // A couple of hairline fissures.
   const crack = (sx, sy, len, dirX, dirY) => {
     let x = sx, y = sy;
     for (let i = 0; i < len; i++) {
@@ -176,7 +173,6 @@ function paintPlanks(put, rnd) {
     else if (rnd() > 0.94) c = shade(base, 16);
     put(x, y, c);
   }
-  // Board seams and nails.
   for (let b = 0; b < 4; b++) {
     const seamX = (b % 2 === 0) ? 11 : 4;
     for (let y = b * 4; y < b * 4 + 3; y++) put(seamX, y, '#6a4526');
@@ -196,7 +192,6 @@ function paintCloud(put, rnd, deep = false) {
     const n = rnd();
     put(x, y, n > 0.9 ? shade(base, 12) : n > 0.62 ? base : n > 0.3 ? shade(base, -10) : shade(base, -20));
   }
-  // Marble swirls.
   for (let i = 0; i < 3; i++) {
     let x = Math.floor(rnd() * 16), y = Math.floor(rnd() * 16);
     for (let s = 0; s < 18; s++) {
@@ -206,7 +201,6 @@ function paintCloud(put, rnd, deep = false) {
     }
   }
   if (!deep) {
-    // Luminous cyan veins, concentrated in a few cracks.
     for (let i = 0; i < 3; i++) {
       let x = 2 + Math.floor(rnd() * 11), y = 2 + Math.floor(rnd() * 11);
       for (let s = 0; s < 8; s++) {
@@ -224,7 +218,6 @@ function paintObsidian(put, rnd) {
     const n = rnd();
     put(x, y, n > 0.88 ? '#33254f' : n > 0.55 ? '#221936' : n > 0.2 ? '#191226' : '#100b1b');
   }
-  // Facets with faint crystalline edges.
   for (let i = 0; i < 5; i++) {
     let x = Math.floor(rnd() * 16), y = Math.floor(rnd() * 16);
     const dx = rnd() > 0.5 ? 1 : -1;
@@ -243,7 +236,6 @@ function paintGraviton(put, rnd) {
     const n = rnd();
     put(x, y, n > 0.85 ? '#33294a' : n > 0.5 ? '#251d38' : n > 0.2 ? '#1b152a' : '#120e1e');
   }
-  // Three crystal clusters with a hot core and pale tips.
   const clusters = [[3, 4, 5], [10, 3, 6], [7, 10, 7], [12, 11, 4]];
   for (const [cx, cy, len] of clusters) {
     let x = cx, y = cy;
@@ -266,9 +258,7 @@ function paintZenith(put, rnd) {
     const n = rnd();
     put(x, y, n > 0.9 ? '#f0cf82' : n > 0.6 ? '#c9a04e' : n > 0.25 ? '#b58a3c' : '#96702c');
   }
-  // Dark inlay border.
   for (let i = 0; i < 16; i++) { put(i, 0, '#5d441a'); put(i, 15, '#5d441a'); put(0, i, '#5d441a'); put(15, i, '#5d441a'); }
-  // Sun disc with rays.
   const cx = 7.5, cy = 7.5;
   for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) {
     const d = Math.hypot(x - cx, y - cy);
@@ -314,7 +304,6 @@ function paintLightstone(put, rnd) {
     const n = rnd();
     put(x, y, n > 0.86 ? '#fff8d6' : n > 0.55 ? '#ffe9a8' : n > 0.22 ? '#f2cf74' : '#d9ae4f');
   }
-  // Dark inlay border and a hot glowing core.
   for (let i = 0; i < TILE; i++) {
     put(i, 0, '#8a6a2e'); put(i, 15, '#8a6a2e'); put(0, i, '#8a6a2e'); put(15, i, '#8a6a2e');
   }
@@ -333,7 +322,6 @@ function paintGlass(put, rnd) {
   for (let i = 0; i < TILE; i++) {
     put(i, 0, '#e8fbff'); put(i, 15, '#5d8fa3'); put(0, i, '#e8fbff'); put(15, i, '#5d8fa3');
   }
-  // Diagonal specular streaks through the panes.
   for (let s = 0; s < 3; s++) {
     let x = 2 + s * 4, y = 13;
     for (let i = 0; i < 6; i++) {
@@ -382,12 +370,7 @@ export function buildAtlas() {
   return { canvas, texture: tex };
 }
 
-export function atlasCanvasRef() {
-  return atlasCanvas;
-}
-
-// UV rect for a tile: [u0, v0, u1, v1] with a sub-texel inset so nearest
-// sampling never bleeds into the neighbouring tile.
+// UV rect [u0, v0, u1, v1] for a tile, inset against nearest-sampling bleed.
 export function tileUV(index) {
   const col = index % COLS, row = Math.floor(index / COLS);
   const u0 = (col * TILE + 0.4) / ATLAS;
@@ -397,8 +380,7 @@ export function tileUV(index) {
   return [u0, v0, u1, v1];
 }
 
-// A crisp 16x16 icon (data URL) cut from the atlas, used by the hotbar.
-export function tileIcon(index, scale = 3) {
+export function tileIcon(index) {
   const src = atlasCanvas || buildAtlas().canvas;
   const c = document.createElement('canvas');
   c.width = TILE; c.height = TILE;

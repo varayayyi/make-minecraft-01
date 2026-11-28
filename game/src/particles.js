@@ -82,8 +82,4 @@ export class Particles {
       this.points.geometry.attributes.color.needsUpdate = true;
     }
   }
-
-  seedBurst(x, y, z, palette, count = 24) {
-    this.burst(x, y, z, palette, count, 1.1);
-  }
 }

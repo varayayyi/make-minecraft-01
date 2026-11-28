@@ -1,6 +1,5 @@
-// The voxel world: an earth plateau with a sheer cliff, a floating celestial
-// archipelago, and the Zenith Citadel. Sparse block map + per-chunk meshes so
-// mining only rebuilds one 32x32 column of the world.
+// The voxel world: plateau, archipelago, Citadel. Sparse block map + per-chunk
+// meshes, so mining rebuilds one 32x32 column.
 import { fbm2, hash2i, hash3i, mulberry32, clamp, smoothstep } from './core.js';
 import { TILES, tileUV } from './textures.js';
 
@@ -30,10 +29,9 @@ export const DEFS = {
   [BLOCK.glass]: { name: 'Crystal Glass', all: TILES.glass, palette: ['#bfe9f5', '#8fd8ee', '#e8fbff', '#5d8fa3'] },
 };
 
-// Hotbar order (1..9).
 export const HOTBAR = [BLOCK.grass, BLOCK.dirt, BLOCK.stone, BLOCK.cobble, BLOCK.log, BLOCK.planks, BLOCK.cloud, BLOCK.obsidian, BLOCK.graviton];
 
-// Everything the inventory offers (E). Index order is the grid order.
+// Inventory grid order (E).
 export const INVENTORY = [
   BLOCK.grass, BLOCK.dirt, BLOCK.cobble, BLOCK.planks, BLOCK.log, BLOCK.cloud,
   BLOCK.obsidian, BLOCK.graviton, BLOCK.zenith, BLOCK.lightstone, BLOCK.glass,
@@ -44,10 +42,7 @@ export const CITADEL = {
   bottomY: 92, plazaY: 99, plazaRadius: 19, crownY: 106,
 };
 
-// The sky road: one and a half turns of cloud-ruin treads spiralling around the
-// deep void between the highland cliff and the Citadel. Every tread sits exactly
-// one block above the last, so the whole road walks upward on foot — no gravity
-// inversion required.
+// Sky road: 1.5 turns of treads, each one block above the last, walkable on foot.
 const SKY_ROAD = { axisX: 0, axisZ: -45, radius: 25, treads: 56, y0: 44, turns: 1.5 };
 
 export function skyTread(i) {
@@ -59,15 +54,12 @@ export function skyTread(i) {
   };
 }
 
-// Aether drafts: updraft columns that carry a player skyward. The one at the
-// foot of the ruins is the way onto the sky road from the highland; it launches
-// at +28 blocks per second and eases off at the lip so landings stay clean.
+// Aether drafts: updrafts (+28 blocks/s) that carry a player skyward.
 export const AETHER_DRAFTS = [
   { x: 0, z: -14, y0: 20, y1: 46, r: 3 },
 ];
 
-// Graviton Shards, one on every ninth tread of the sky road, at eye height as
-// the player climbs. The last sits two treads below the Citadel threshold.
+// Graviton Shards: one every tenth tread of the sky road, at eye height.
 export const SHARDS = [9, 19, 29, 39, 49].map((i) => {
   const t = skyTread(i);
   return { x: t.x, y: t.y + 2.6, z: t.z };
@@ -124,8 +116,6 @@ export class World {
     this.generateCitadel();
   }
 
-  // ---------------- world generation ----------------
-
   earthHeight(x, z) {
     const n = fbm2(x * 0.031 + 3.7, z * 0.031 - 8.1, this.seed, 4);
     const detail = fbm2(x * 0.12, z * 0.12, this.seed + 91, 2) * 2.2;
@@ -134,7 +124,6 @@ export class World {
     const back = 1 - smoothstep(50, 60, z);          // far edge
     const side = 1 - smoothstep(46, 58, Math.abs(x)); // lateral edges
     let h = (1.5 + base * cliff) * Math.min(back, side);
-    // Rocky terraces on the cliff face.
     if (cliff > 0.02 && cliff < 0.99) h = Math.round(h / 2.5) * 2.5 + 0.4;
     return Math.round(h);
   }
@@ -154,8 +143,6 @@ export class World {
         }
       }
     }
-    // Hanging voidstone stalactites under the earth, so the void below the
-    // highland has a cathedral ceiling instead of a flat slab.
     const rnd = mulberry32(this.seed + 441);
     for (let i = 0; i < 90; i++) {
       const x = Math.round(-44 + rnd() * 88), z = Math.round(-28 + rnd() * 82);
@@ -166,11 +153,9 @@ export class World {
         if (d === len && rnd() > 0.5) this.set(x + 1, 1 - d, z, BLOCK.voidEdge);
       }
     }
-    // A chunky cobble spur near spawn, useful for the mining demo.
     this.addBlob(-3, this.earthHeight(-3, 20), 20, 3.4, 3.0, BLOCK.cobble);
     this.addBlob(14, this.earthHeight(14, 8), 8, 3.0, 2.4, BLOCK.stone);
     this.addBlob(-19, this.earthHeight(-19, 2), 2, 1.9, 1.5, BLOCK.cobble);
-    // A few exposed void obsidian veins at the cliff lip.
     for (let i = 0; i < 7; i++) {
       const x = Math.round(-30 + rnd() * 60);
       const z = -16 - Math.floor(rnd() * 8);
@@ -219,7 +204,6 @@ export class World {
   }
 
   generateRuins() {
-    // Broken watchtower footprints along the cliff: cobble stubs and gold trim.
     const ruins = [[-27, -8, 4], [21, -9, 3], [-42, 6, 2], [43, 4, 2]];
     for (const [x, z, hgt] of ruins) {
       const h = this.earthHeight(x, z);
@@ -234,11 +218,9 @@ export class World {
     }
   }
 
-  islandBottom(cy, r) { return cy - 3; }
-
   addIsland(cx, cy, cz, r, opts = {}) {
     const rnd = mulberry32((cx * 73856093) ^ (cz * 19349663) ^ this.seed);
-    const bottom = opts.bottom ?? this.islandBottom(cy, r);
+    const bottom = opts.bottom ?? cy - 3;
     for (let dx = -r; dx <= r; dx++) {
       for (let dz = -r; dz <= r; dz++) {
         const d = Math.hypot(dx, dz) / r;
@@ -253,14 +235,12 @@ export class World {
           else if (y < bot + 2 && rnd() > 0.72) id = BLOCK.cloudDeep;
           this.set(cx + dx, y, cz + dz, id);
         }
-        // Roots hanging into the void.
         if (rnd() > 0.955 && d < 0.75) {
           const drip = 1 + Math.floor(rnd() * 3);
           for (let k = 1; k <= drip; k++) this.set(cx + dx, bot - k, cz + dz, BLOCK.cloud);
         }
       }
     }
-    // Hanging vines and roots give each island a living underside.
     for (let i = 0; i < (opts.vines ?? 5); i++) {
       const a = rnd() * Math.PI * 2, rr = r * (0.2 + rnd() * 0.4);
       const x = Math.round(cx + Math.cos(a) * rr), z = Math.round(cz + Math.sin(a) * rr);
@@ -270,7 +250,6 @@ export class World {
         if (rnd() > 0.8) this.set(x + 1, bottom - k, z, BLOCK.leaves);
       }
     }
-    // Luminous graviton veins and dark obsidian pockets on the underside.
     for (let i = 0; i < (opts.ore ?? 6); i++) {
       const a = rnd() * Math.PI * 2, rr = rnd() * r * 0.7;
       const x = Math.round(cx + Math.cos(a) * rr), z = Math.round(cz + Math.sin(a) * rr);
@@ -296,10 +275,8 @@ export class World {
     this.addIsland(-8, 84, -124, 13, { ore: 6, obsidian: 3 });
     this.addIsland(10, 76, -72, 7, { ore: 3, obsidian: 2 });
     this.addIsland(46, 78, -92, 8, { ore: 4, obsidian: 2 });
-    // Citadel island, deliberately flat-bottomed so the sky road can finish on
-    // a clean shelf.
+    // Citadel island, flat-bottomed so the sky road can finish on a clean shelf.
     this.addIsland(CITADEL.x, CITADEL.islandY, CITADEL.z, CITADEL.radius, { bottom: CITADEL.bottomY, ore: 10, obsidian: 5 });
-    // Rune ring under the citadel, glowing in the void beneath the plaza.
     for (let a = 0; a < 28; a++) {
       const ang = (a / 28) * Math.PI * 2;
       const x = Math.round(CITADEL.x + Math.cos(ang) * 4.4);
@@ -308,8 +285,6 @@ export class World {
     }
   }
 
-  // The floating sky road: ancient cloud-ruin treads spiralling up from the
-  // highland lip to the Citadel's south shelf.
   generateSkyRoad() {
     const rnd = mulberry32(this.seed + 6127);
     for (let i = 0; i < SKY_ROAD.treads; i++) {
@@ -323,8 +298,6 @@ export class World {
           const worn = d > r - 1 && (dx + dz + i) % 4 === 0;
           this.set(t.x + dx, t.y, t.z + dz, worn ? BLOCK.trim : BLOCK.cloud);
         }
-      // Torn-out rubble hanging under every few treads, so the road reads as
-      // broken ruin masonry drifting in the sky rather than a flat ramp.
       if (i % 3 === 0) {
         for (let k = 0; k < 3; k++) {
           const a = rnd() * Math.PI * 2, d = rnd() * r * 0.7;
@@ -333,7 +306,6 @@ export class World {
           for (let n = 1; n <= len; n++) this.set(x, t.y - n, z, n === len ? BLOCK.cloudDeep : BLOCK.cloud);
         }
       }
-      // A graviton ember under the tread marks the route from below.
       if (i % 7 === 3) this.set(t.x, t.y - 1, t.z, BLOCK.graviton);
     }
   }
@@ -341,48 +313,27 @@ export class World {
   generateCitadel() {
     const { x: cx, z: cz, plazaY, plazaRadius, crownY } = CITADEL;
 
-    // Flatten the island's cloud crest into the plaza first, so the deck is one
-    // continuous walkable level and the sky road meets it without a lip.
-    for (let dx = -plazaRadius; dx <= plazaRadius; dx++)
-      for (let dz = -plazaRadius; dz <= plazaRadius; dz++) {
-        if (Math.hypot(dx, dz) > plazaRadius) continue;
-        for (let y = plazaY + 1; y <= plazaY + 4; y++) this.set(cx + dx, y, cz + dz, 0);
-      }
+    this.forEachDisc(cx, cz, plazaRadius, (x, z) => {
+      for (let y = plazaY + 1; y <= plazaY + 4; y++) this.set(x, y, z, 0);
+    });
 
-    // Flat plaza deck: the sky road lands on its southern edge at y = 100.
-    for (let dx = -plazaRadius; dx <= plazaRadius; dx++)
-      for (let dz = -plazaRadius; dz <= plazaRadius; dz++) {
-        const d = Math.hypot(dx, dz);
-        if (d > plazaRadius) continue;
-        this.set(cx + dx, plazaY, cz + dz, d > plazaRadius - 1.4 ? BLOCK.trim : BLOCK.cloud);
-      }
+    this.forEachDisc(cx, cz, plazaRadius, (x, z, d) => {
+      this.set(x, plazaY, z, d > plazaRadius - 1.4 ? BLOCK.trim : BLOCK.cloud);
+    });
 
-    // Dais step: a one-block shelf ringing the deck, so the sky road's last
-    // treads meet the plaza in single steps instead of a two-block wall.
-    for (let dx = -plazaRadius - 1; dx <= plazaRadius + 1; dx++)
-      for (let dz = -plazaRadius - 1; dz <= plazaRadius + 1; dz++) {
-        const d = Math.hypot(dx, dz);
-        if (d <= plazaRadius || d > plazaRadius + 1) continue;
-        this.set(cx + dx, plazaY - 1, cz + dz, BLOCK.trim);
-      }
+    this.forEachDisc(cx, cz, plazaRadius + 1, (x, z, d) => {
+      if (d > plazaRadius) this.set(x, plazaY - 1, z, BLOCK.trim);
+    });
 
-    // Stepped tiers, two blocks apart in height, so the grand stair below only
-    // ever has to climb a single block at a time.
     const tiers = [
       { y: 101, r: 13 }, { y: 103, r: 9.5 }, { y: 105, r: 6 },
     ];
     for (const t of tiers) {
-      const rr = Math.ceil(t.r);
-      for (let dx = -rr; dx <= rr; dx++)
-        for (let dz = -rr; dz <= rr; dz++) {
-          const d = Math.hypot(dx, dz);
-          if (d > t.r) continue;
-          this.set(cx + dx, t.y, cz + dz, d > t.r - 0.9 ? BLOCK.trim : BLOCK.cloud);
-        }
+      this.forEachDisc(cx, cz, t.r, (x, z, d) => {
+        this.set(x, t.y, z, d > t.r - 0.9 ? BLOCK.trim : BLOCK.cloud);
+      });
     }
 
-    // Grand stair: six two-deep cloudstone treads climbing the south face, one
-    // block per tread, from the plaza up to the summit level beside the crown.
     for (let s = 0; s < 6; s++) {
       const z0 = cz + 18 - 2 * s;
       for (let dz = 0; dz <= 1; dz++)
@@ -393,12 +344,10 @@ export class World {
         }
     }
 
-    // Crown: a 3x3 golden slab on the summit tier, one step up from the stair.
     for (let dx = -1; dx <= 1; dx++)
       for (let dz = -1; dz <= 1; dz++)
         this.set(cx + dx, crownY, cz + dz, BLOCK.zenith);
 
-    // Four ceremonial towers framing the citadel.
     for (const [sx, sz] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) {
       const bx = cx + sx, bz = cz + sz;
       for (let y = plazaY; y < plazaY + 15; y++) {
@@ -410,7 +359,6 @@ export class World {
       }
       this.set(bx, plazaY + 15, bz, BLOCK.zenith);
     }
-    // A sparse halo of single-block debris around the citadel.
     const rnd = mulberry32(this.seed + 909);
     for (let i = 0; i < 10; i++) {
       const a = rnd() * Math.PI * 2, rr = 30 + rnd() * 20;
@@ -420,8 +368,6 @@ export class World {
       if (rnd() > 0.6) this.set(px, py - 1, pz, BLOCK.cloudDeep);
     }
   }
-
-  // ---------------- meshing ----------------
 
   initMaterials() {
     if (this.materials) return;
@@ -442,6 +388,16 @@ export class World {
   }
 
   chunkKey(cx, cz) { return cx + ',' + cz; }
+
+  // Every (x, z) whose centre lies within r of (cx, cz), with its distance.
+  forEachDisc(cx, cz, r, fn) {
+    const rr = Math.ceil(r);
+    for (let dx = -rr; dx <= rr; dx++)
+      for (let dz = -rr; dz <= rr; dz++) {
+        const d = Math.hypot(dx, dz);
+        if (d <= r) fn(cx + dx, cz + dz, d);
+      }
+  }
 
   buildChunk(cx, cz) {
     const key = this.chunkKey(cx, cz);
@@ -525,7 +481,6 @@ export class World {
     this.chunks.set(key, { solid, glow });
   }
 
-  setBlock(x, y, z, id) { this.edit(x, y, z, id); }
   edit(x, y, z, id) {
     this.set(x, y, z, id);
     const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
@@ -541,8 +496,7 @@ export class World {
     }
   }
 
-  // Amanatides & Woo voxel traversal. Returns the first solid block and the
-  // face normal that was crossed.
+  // Amanatides & Woo traversal: first solid block plus the face normal crossed.
   raycast(origin, dir, maxDist = 6) {
     let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
     const sx = dir.x > 0 ? 1 : dir.x < 0 ? -1 : 0;

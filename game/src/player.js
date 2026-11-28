@@ -1,5 +1,4 @@
-// First-person controller: AABB voxel collision, pointer-lock look, jumping and
-// enough air control to thread the sky road.
+// First-person controller: AABB collision, mouse look, walk / jump / air control.
 import { clamp } from './core.js';
 
 const RADIUS = 0.32;
@@ -19,12 +18,12 @@ export class Player {
     this.vel = new THREE.Vector3();
     this.yaw = Math.PI;
     this.pitch = -0.05;
-    this.gravSign = 1;        // +1 normal, -1 inverted (target)
-    this.roll = 0;            // 0..PI current camera roll
+    this.gravSign = 1;        // +1 normal, -1 inverted (staged shots)
+    this.roll = 0;            // 0..PI camera roll
     this.rollTarget = 0;
     this.grounded = false;
     this.crouching = false;
-    this.crouch = 0;          // 0..1 eased crouch amount (eye height / speed)
+    this.crouch = 0;          // 0..1 eased crouch (eye height / speed)
     this.bob = 0;
     this.bobAmount = 0;
     this.stepAccum = 0;
@@ -45,9 +44,6 @@ export class Player {
   spawn(x, z) {
     this.gravSign = 1;
     this.roll = 0; this.rollTarget = 0;
-    // Find the highest ground block anywhere under the spawn footprint (plus a
-    // ring) and stand 1.2 blocks above it, so feet never start inside a
-    // neighbouring block or clipped into a cliff face.
     const bx = Math.floor(x), bz = Math.floor(z);
     let ground = 1;
     for (let dx = -2; dx <= 2; dx++)
@@ -90,7 +86,6 @@ export class Player {
     return false;
   }
 
-  // Is there a solid block under the feet? Used by the sneak edge-lock.
   hasSupport() {
     const up = this.gravSign;
     const probe = up > 0 ? this.pos.y - 0.06 : this.pos.y + 0.06;
@@ -115,7 +110,6 @@ export class Player {
         else if (axis === 'z') this.pos.z -= step;
         else this.pos.y -= step;
         if (canStep && this.grounded) {
-          // Try one block of step-up along the current up axis.
           const up = this.gravSign;
           const snapped = this.pos.clone();
           snapped.y += up * 1.02;
@@ -142,7 +136,6 @@ export class Player {
       return;
     }
     const up = this.gravSign;
-    // Camera roll tween. Staged screenshots roll the view; play never does.
     if (this.roll !== this.rollTarget) {
       const dir = Math.sign(this.rollTarget - this.roll);
       this.roll += dir * dt * (Math.PI / 1.05);
@@ -153,7 +146,6 @@ export class Player {
     if (this.vel.y > MAX_FALL) this.vel.y = MAX_FALL;
     if (this.vel.y < -MAX_FALL) this.vel.y = -MAX_FALL;
 
-    // Horizontal intent, relative to the screen.
     const fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     const strafe = ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * (this.inverted ? -1 : 1);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
@@ -190,8 +182,6 @@ export class Player {
     }
 
     const fallStartY = this.pos.y;
-    // Classic sneak edge-lock: while crouched on the ground, refuse moves that
-    // would carry the body off the lip into empty air.
     const hadSupport = this.grounded && this.hasSupport();
     const oldX = this.pos.x, oldZ = this.pos.z;
     this.moveAxis('x', this.vel.x * dt, true);
@@ -210,12 +200,10 @@ export class Player {
       this.grounded = false;
     }
 
-    // Falling into the void: report upward so the game can rescue the player.
     if (this.pos.y < -24 || this.pos.y > 168) {
       if (this.onVoid) this.onVoid();
     }
 
-    // Head bob and footsteps.
     const horizontalSpeed = Math.hypot(this.vel.x, this.vel.z);
     this.speed = horizontalSpeed;
     this.bobAmount += ((this.grounded && horizontalSpeed > 0.6 ? 1 : 0) - this.bobAmount) * Math.min(1, dt * 9);
@@ -230,7 +218,6 @@ export class Player {
       this.bob += dt * 0.9;
     }
 
-    // Eye placement, bob and roll.
     const bobY = Math.sin(this.bob * 2) * 0.035 * this.bobAmount;
     const bobX = Math.cos(this.bob) * 0.03 * this.bobAmount;
     const eyeSign = 1 - 2 * (this.roll / Math.PI);
@@ -243,8 +230,6 @@ export class Player {
     this.camera.position.copy(this.eyePoint);
     this.camera.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
 
-    // Camera roll also needs a tiny positional correction around the eye so
-    // the body does not visibly pivot through a block wall.
     if (this.camera.position.y < this.pos.y - HEIGHT) this.camera.position.y = this.pos.y - HEIGHT + 0.1;
   }
 
@@ -253,7 +238,6 @@ export class Player {
     return out;
   }
 
-  // Does the block at these voxel coordinates intersect the player's body?
   overlapsBlock(bx, by, bz) {
     const b = this.bodyAABB();
     return bx < b.x + b.r && bx + 1 > b.x - b.r

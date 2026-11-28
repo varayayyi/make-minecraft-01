@@ -9,6 +9,14 @@ const SHORT = {
   [BLOCK.zenith]: 'Zenith', [BLOCK.lightstone]: 'Light', [BLOCK.glass]: 'Glass',
 };
 
+// Paint a block's atlas icon into a 16x16 canvas.
+function paintIcon(canvas, id) {
+  const ctx = canvas.getContext('2d');
+  const picture = new Image();
+  picture.onload = () => { ctx.clearRect(0, 0, 16, 16); ctx.drawImage(picture, 0, 0); };
+  picture.src = tileIcon(DEFS[id].top ?? DEFS[id].all ?? DEFS[id].side);
+}
+
 export class Hud {
   constructor() {
     this.el = {
@@ -28,7 +36,6 @@ export class Hud {
       victory: document.getElementById('victory'),
       pause: document.getElementById('pause'),
       flash: document.getElementById('warpflash'),
-      hint: document.getElementById('hint'),
       inventory: document.getElementById('inventory'),
       invGrid: document.getElementById('invGrid'),
     };
@@ -65,17 +72,11 @@ export class Hud {
   renderSlot(index, id) {
     const slot = this.slots[index];
     if (!slot) return;
-    const canvas = slot.querySelector('canvas');
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 16, 16);
-    const picture = new Image();
-    picture.onload = () => { ctx.clearRect(0, 0, 16, 16); ctx.drawImage(picture, 0, 0); };
-    picture.src = tileIcon(DEFS[id].top ?? DEFS[id].all ?? DEFS[id].side);
+    paintIcon(slot.querySelector('canvas'), id);
     slot.querySelector('.label').textContent = SHORT[id] || DEFS[id].name;
     slot.title = `${DEFS[id].name} (${index + 1})`;
   }
 
-  // Retarget a hotbar slot from the inventory.
   setSlot(index, id) {
     HOTBAR[index] = id;
     this.renderSlot(index, id);
@@ -98,10 +99,7 @@ export class Hud {
       cell.title = DEFS[id].name;
       const img = document.createElement('canvas');
       img.width = 16; img.height = 16;
-      const ctx = img.getContext('2d');
-      const picture = new Image();
-      picture.onload = () => ctx.drawImage(picture, 0, 0);
-      picture.src = tileIcon(DEFS[id].top ?? DEFS[id].all ?? DEFS[id].side);
+      paintIcon(img, id);
       const label = document.createElement('div');
       label.className = 'inv-label';
       label.textContent = SHORT[id] || DEFS[id].name;
@@ -149,8 +147,6 @@ export class Hud {
     this.el.altFill.style.width = `${Math.min(100, (alt / 128) * 100).toFixed(1)}%`;
   }
 
-  // The realm panel tracks altitude: the highland is Earth, anything above the
-  // cloud line is the sky realm the ruins climb through.
   setRealm(sky = false) {
     this.el.realmPanel.classList.toggle('sky', sky);
     if (sky) {
