@@ -151,24 +151,6 @@
   .slot.active .key { color: var(--gold); }
   .slot.active .label { color: rgba(255, 232, 188, .85); }
 
-  #gravityBtn {
-    position: absolute; right: 28px; bottom: 30px; width: 92px; height: 92px;
-    border-radius: 50%; border: 1px solid rgba(140, 200, 255, .28);
-    background: radial-gradient(circle at 35% 30%, rgba(40, 62, 96, .85), rgba(8, 13, 24, .92));
-    color: var(--text); pointer-events: auto; cursor: pointer;
-    display: grid; place-items: center; gap: 0;
-    box-shadow: 0 14px 40px rgba(0, 0, 0, .5), inset 0 0 26px rgba(80, 150, 220, .12);
-    transition: border-color .2s, box-shadow .2s, transform .2s;
-    font-family: var(--sans);
-  }
-  #gravityBtn:hover { border-color: rgba(243, 196, 99, .6); box-shadow: 0 14px 40px rgba(0, 0, 0, .5), inset 0 0 30px rgba(243, 196, 99, .16); }
-  #gravityBtn:active { transform: scale(.96); }
-  #gravityBtn svg { width: 26px; height: 26px; opacity: .92; }
-  #gravityBtn .g-key { font-family: var(--mono); font-size: 8px; letter-spacing: .18em; color: var(--dim); margin-top: 3px; }
-  #gravityBtn .g-label { font-family: var(--mono); font-size: 7.5px; letter-spacing: .18em; color: var(--gold); text-transform: uppercase; }
-  #gravityBtn.inverted { border-color: rgba(255, 106, 213, .5); box-shadow: 0 14px 40px rgba(0, 0, 0, .5), inset 0 0 30px rgba(255, 106, 213, .16); }
-  #gravityBtn.inverted svg { transform: rotate(180deg); color: var(--magenta); }
-
   .toasts { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; }
   .toast {
     font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
@@ -211,7 +193,7 @@
   .title span { display: block; font-size: .34em; letter-spacing: .5em; color: var(--gold); margin-top: 20px; text-indent: .5em; }
   .lede { font-family: var(--serif); font-style: italic; font-size: 17px; color: #b8c8e2; margin: 20px auto 0; max-width: 560px; line-height: 1.6; }
   .controls {
-    margin: 34px auto 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px;
+    margin: 34px auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px;
     max-width: 720px; border: 1px solid rgba(136, 190, 255, .13); border-radius: 10px; overflow: hidden;
     background: rgba(136, 190, 255, .1);
   }
@@ -295,7 +277,6 @@
     .slot { width: 42px; height: 42px; }
     .slot canvas { width: 26px; height: 26px; }
     .slot .label { display: none; }
-    #gravityBtn { width: 74px; height: 74px; right: 14px; bottom: 88px; }
     .controls { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
@@ -335,18 +316,8 @@
 
   <div class="bottom">
     <div class="hotbar panel" id="hotbar"></div>
-    <div class="hint" id="hint">1–9 select · LMB mine · RMB place · Shift sneak · E inventory · G invert gravity</div>
+    <div class="hint" id="hint">1–9 select · LMB mine · RMB place · Shift sneak · E inventory</div>
   </div>
-
-  <button id="gravityBtn" title="Invert gravity (G)">
-    <div style="display:grid;place-items:center">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3v14"/><path d="M7 12l5 5 5-5"/><path d="M4 21h16"/>
-      </svg>
-      <div class="g-label" id="gLabel">Invert</div>
-      <div class="g-key">G</div>
-    </div>
-  </button>
 
   <div class="toasts" id="toasts"></div>
 </div>
@@ -363,12 +334,11 @@
   <div class="card">
     <div class="kicker">A Gravitational Sandbox</div>
     <h1 class="title">VOXEL<span>SHIFT</span></h1>
-    <p class="lede">Mine the Earth for shards, then turn the sky into your floor. The Celestial Archipelago waits above — and the Zenith Citadel is sealed until five Graviton Shards are yours.</p>
+    <p class="lede">Mine the Earth for shards. The Celestial Archipelago waits above — and the Zenith Citadel is sealed until five Graviton Shards are yours.</p>
     <div class="controls">
       <div class="control"><div class="k">WASD</div><div class="d">Walk &amp; swim<br>through the void</div></div>
       <div class="control"><div class="k">MOUSE</div><div class="d">Look around<br>Left mine · Right place</div></div>
-      <div class="control"><div class="k">SPACE</div><div class="d">Jump · drift<br>when inverted</div></div>
-      <div class="control"><div class="k">G</div><div class="d">Invert gravity<br>180 degrees</div></div>
+      <div class="control"><div class="k">SPACE</div><div class="d">Jump<br>across the gaps</div></div>
     </div>
     <button class="cta" id="enterBtn">Enter the World <small>click to lock the mouse</small></button>
     <div class="footnote">Procedural textures · synthesized audio · runs entirely offline</div>

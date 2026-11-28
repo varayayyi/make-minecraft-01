@@ -55,6 +55,10 @@ export class Particles {
     this.points.geometry.attributes.color.needsUpdate = true;
   }
 
+  pop(x, y, z, color = '#d0e0ff', count = 12) {
+    this.burst(x, y, z, [color, '#ffffff'], count, 0.7, 0.4);
+  }
+
   sparkle(x, y, z, color = '#ff8ae6', count = 26) {
     this.burst(x, y, z, [color, '#ffd6f6', '#ffffff'], count, 1.6, 0.6);
   }

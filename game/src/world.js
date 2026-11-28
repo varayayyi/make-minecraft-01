@@ -436,6 +436,7 @@ export class World {
     this.chunks.set(key, { solid, glow });
   }
 
+  setBlock(x, y, z, id) { this.edit(x, y, z, id); }
   edit(x, y, z, id) {
     this.set(x, y, z, id);
     const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);

@@ -27,8 +27,6 @@ export class Hud {
       start: document.getElementById('start'),
       victory: document.getElementById('victory'),
       pause: document.getElementById('pause'),
-      gravityBtn: document.getElementById('gravityBtn'),
-      gLabel: document.getElementById('gLabel'),
       flash: document.getElementById('warpflash'),
       hint: document.getElementById('hint'),
       inventory: document.getElementById('inventory'),
@@ -156,15 +154,10 @@ export class Hud {
     if (anchored) {
       this.el.realmName.innerHTML = 'Sky Realm <b>[Anchored]</b>';
       this.el.realmSub.textContent = 'Zenith gravity anchor'; 
-    } else if (inverted) {
-      this.el.realmName.innerHTML = 'Sky Realm <b>[Inverted Gravity]</b>';
-      this.el.realmSub.textContent = 'Earth overhead · G to fall home';
     } else {
       this.el.realmName.innerHTML = 'Earth <b>[Normal]</b>';
-      this.el.realmSub.textContent = 'Gravity 1.0 g · G to invert';
+      this.el.realmSub.textContent = 'Gravity 1.0 g';
     }
-    this.el.gravityBtn.classList.toggle('inverted', inverted);
-    this.el.gLabel.textContent = inverted ? 'Restore' : 'Invert';
   }
 
   setPrompt(text) {

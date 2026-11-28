@@ -168,7 +168,6 @@ export class Game {
       if (e.repeat) return;
       this.keys[e.code] = true;
       if (this.shot) return;
-      if (e.code === 'KeyG') this.toggleGravity();
       if (e.code === 'KeyE') { this.toggleInventory(); return; }
       if (e.code === 'Escape') { if (this.hud.inventoryOpen) this.closeInventory(); return; }
       if (/^Digit[1-9]$/.test(e.code)) {
@@ -221,11 +220,6 @@ export class Game {
       e.stopPropagation();
       this.start();
     });
-    document.getElementById('gravityBtn').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!this.started) this.start();
-      this.toggleGravity();
-    });
     document.getElementById('replayBtn').addEventListener('click', () => {
       this.hud.hideVictory();
       this.victoryShown = false;
@@ -253,20 +247,6 @@ export class Game {
     }
     this.paused = false;
     this.hud.showPause(false);
-  }
-
-  toggleGravity() {
-    if (this.shot) return;
-    if (!this.started) this.start();
-    if (this.flipCooldown > 0) return;
-    this.flipCooldown = 1.15;
-    const inverted = this.player.toggle();
-    this.anchored = false;
-    this.flips++;
-    this.audio.invert(inverted);
-    this.hud.flash(inverted ? 0.85 : 0.55, inverted ? 1000 : 800);
-    this.hud.setRealm(inverted);
-    this.hud.toast(inverted ? 'Gravity inverted — the Earth is your ceiling' : 'Gravity restored — falling home', inverted ? '' : 'cyan');
   }
 
   toggleInventory() {
@@ -305,6 +285,16 @@ export class Game {
     const hit = this.world.raycast(origin, dir, 5.2);
     if (!hit) {
       if (isMine) this.viewmodel.swing();
+      if (!isMine) {
+        const bx = Math.floor(origin.x + dir.x * 3.5);
+        const by = Math.floor(origin.y + dir.y * 3.5);
+        const bz = Math.floor(origin.z + dir.z * 3.5);
+        if (!this.player.overlapsBlock(bx, by, bz) && by >= 0 && by < 160) {
+          this.world.setBlock(bx, by, bz, this.hud.blockId());
+          this.audio.place();
+          this.particles.pop(bx + 0.5, by + 0.5, bz + 0.5, '#d0e0ff', 12);
+        }
+      }
       return;
     }
     this.viewmodel.swing();
@@ -507,7 +497,7 @@ export class Game {
       } else {
         this.highlight.visible = false;
         this.hud.setTarget(false);
-        this.hud.setPrompt(this.player.inverted ? 'Space · drift into the sky · G · fall home' : '');
+        this.hud.setPrompt('');
       }
       this.hud.setAltitude(this.player.pos.y);
     }
@@ -519,8 +509,6 @@ export class Game {
     }
 
     this.viewmodel.update(dt, this.player, t, this.shotExtraSwing);
-    this.hud.el.gravityBtn.classList.toggle('inverted', this.player.inverted);
-    this.hud.el.gLabel.textContent = this.player.inverted ? 'Restore' : 'Invert';
   }
 
   render() {

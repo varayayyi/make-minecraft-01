@@ -295,6 +295,14 @@ export class Player {
     return out;
   }
 
+  // Does the block at these voxel coordinates intersect the player's body?
+  overlapsBlock(bx, by, bz) {
+    const b = this.bodyAABB();
+    return bx < b.x + b.r && bx + 1 > b.x - b.r
+      && bz < b.z + b.r && bz + 1 > b.z - b.r
+      && by < b.y1 && by + 1 > b.y0;
+  }
+
   bodyAABB() {
     const up = this.gravSign;
     const low = Math.min(this.pos.y, this.pos.y + up * HEIGHT);
