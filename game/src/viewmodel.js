@@ -15,9 +15,9 @@ export class Viewmodel {
     this.scene.add(rim);
 
     this.root = new THREE.Group();
-    this.root.position.set(0.47, -0.5, -1.0);
-    this.root.rotation.set(0.03, -0.35, 0.17);
-    this.root.scale.setScalar(0.52);
+    this.root.position.set(0.42, -0.42, -0.92);
+    this.root.rotation.set(0.12, -0.48, 0.28);
+    this.root.scale.setScalar(0.55);
     this.scene.add(this.root);
 
     const mat = (color) => new THREE.MeshLambertMaterial({ color });
@@ -120,14 +120,14 @@ export class Viewmodel {
     const speedNorm = player ? clamp(player.speed / 7, 0, 1) : 0;
     const inv = player ? player.inverted : this.inverted;
 
-    const baseX = 0.47, baseY = -0.5, baseZ = -1.0;
+    const baseX = 0.42, baseY = -0.42, baseZ = -0.92;
     const swayX = Math.cos(bob) * 0.014 * bobAmt;
     const swayY = Math.sin(bob * 2) * 0.02 * bobAmt;
     const idleX = Math.sin(time * 1.1) * 0.005;
     const idleY = Math.cos(time * 1.45) * 0.004;
 
     // Swing keyframes: wind up, snap through, recover.
-    let sx = 0, sy = 0, sz = 0, rz = 0.17, ry = -0.35;
+    let sx = 0, sy = 0, sz = 0, rz = 0.28, ry = -0.48;
     const t = this.swingT;
     let arc = 0;
     if (t < 1) {
@@ -137,8 +137,8 @@ export class Viewmodel {
       sx = Math.sin(arc) * 0.09;
       sy = -Math.sin(Math.min(arc, 1.4)) * 0.11;
       sz = Math.min(arc, 1.5) * 0.14;
-      rz = 0.17 + arc * 0.5;
-      ry = -0.35 + arc * 0.18;
+      rz = 0.28 + arc * 0.5;
+      ry = -0.48 + arc * 0.18;
     }
     if (extraSwing) {
       arc += extraSwing;
@@ -151,9 +151,9 @@ export class Viewmodel {
       baseY + swayY + idleY + sy,
       baseZ + sz + speedNorm * 0.012
     );
-    this.root.rotation.set(0.03 + arc * 0.4, ry, rz);
+    this.root.rotation.set(0.12 + arc * 0.4, ry, rz);
     this.headPivot.rotation.z = -0.06 - Math.sin(Math.min(arc, 2) * 0.9) * 0.12;
-    this.root.scale.setScalar(inv ? 0.53 : 0.52);
+    this.root.scale.setScalar(inv ? 0.56 : 0.55);
     this.rune.material.color.setHSL(0.52 + Math.sin(time * 2.2) * 0.03, 0.9, 0.68);
   }
 }

@@ -84,16 +84,31 @@
     letter-spacing: .16em; color: rgba(243, 196, 99, .65); }
 
   /* ---------- reticle ---------- */
-  .reticle { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); }
-  .reticle::before, .reticle::after {
-    content: ""; position: absolute; background: rgba(238, 248, 255, .82);
-    box-shadow: 0 0 6px rgba(120, 220, 255, .55); border-radius: 1px;
+  .reticle {
+    position: absolute; left: 50%; top: 50%;
+    width: 16px; height: 16px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
   }
-  .reticle::before { left: 50%; top: 0; width: 1px; height: 9px; margin-left: -.5px; }
-  .reticle::after { top: 50%; left: 0; height: 1px; width: 9px; margin-top: -.5px; }
-  .reticle i { position: absolute; width: 3px; height: 3px; background: #fff; border-radius: 50%;
-    right: 0; bottom: 0; box-shadow: 0 0 8px rgba(127, 231, 255, .9); }
-  .reticle.target::before, .reticle.target::after { background: var(--gold); }
+  .reticle::before {
+    content: ""; position: absolute;
+    left: 7px; top: 0; width: 2px; height: 16px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 0 1px #000;
+    border-radius: 1px;
+  }
+  .reticle::after {
+    content: ""; position: absolute;
+    left: 0; top: 7px; width: 16px; height: 2px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 0 1px #000;
+    border-radius: 1px;
+  }
+  .reticle i { display: none; }
+  .reticle.target::before, .reticle.target::after {
+    background: var(--gold);
+    box-shadow: 0 0 6px rgba(243, 196, 99, 0.85);
+  }
 
   .prompt {
     position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%);

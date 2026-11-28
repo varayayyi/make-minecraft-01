@@ -66,7 +66,7 @@ export class Player {
   look(dx, dy) {
     const sens = 0.0022;
     const inv = this.inverted ? -1 : 1;
-    this.yaw += dx * sens * inv;
+    this.yaw -= dx * sens * inv;
     this.pitch -= dy * sens;
     this.pitch = clamp(this.pitch, -1.52, 1.52);
   }
