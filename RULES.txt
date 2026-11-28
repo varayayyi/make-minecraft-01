@@ -1,0 +1,57 @@
+VOXELSHIFT v2 — MAKE.FUN BOUNTY RULES
+=================================================================
+
+1.  The deliverable is a single self-contained, pure client-side WebGL
+    game in game/. It must load and play from any static file server,
+    with the browser offline. No CDN, no API keys, no runtime network
+    requests of any kind (no fetch/XHR/WebSocket/remote fonts/images).
+2.  The only permitted runtime library is the pre-staged Three.js build
+    at game/vendor/three.min.js. Do not add other dependencies.
+3.  All art must be generated in code: procedural HTML5 Canvas pixel-art
+    textures, shader/triangle scenery and synthesized Web Audio. Do not
+    ship downloaded images, models, or audio.
+4.  The game must be a first-person voxel sandbox with pointer-lock
+    mouse look, WASD movement, jumping, voxel collision and gravity.
+5.  The core twist must be a working 180-degree gravitational inversion:
+    the Earth becomes the ceiling and the floating Celestial
+    Archipelago becomes the floor.
+6.  Required content: 9-slot hotbar, mining and block placement, block
+    break particles, realm/crystal/altitude HUD, a Zenith Citadel, and
+    a victory screen triggered by mining the Zenith Crown Block.
+7.  Screenshots must be real, unedited renders of the game itself, taken
+    from the shipped build. No compositing, retouching, or upscaling.
+8.  Screenshot set is exactly these four files in screenshots/:
+      cover.jpg   panoramic cliff-edge view of the archipelago at sunrise
+      play.jpg    first-person mining action with pickaxe swing + debris
+      twist.jpg   mid-air gravitational inversion: Earth overhead,
+                  archipelago below
+      zenith.jpg  standing atop the Zenith Citadel
+9.  Every screenshot is 1280x720 (16:9), baseline/progressive JPEG, and
+    at most 256 KiB (262144 bytes) on disk.
+10. Each screenshot must be visually distinct and each must show the
+    state its name promises. Blank, near-blank, or duplicate frames fail.
+11. dossier.json lives next to the copied game/ and screenshots/ in the
+    output folder. Schema is "makefun/dossier/v1".
+12. dossier.json shape: { schema, cover, images[], text } where cover is
+    the index of the cover screenshot and each image is
+    { name, media_type, sha256, base64 } with the exact bytes of the
+    matching screenshots/ file. media_type must be image/jpeg.
+13. dossier.json contains exactly the four screenshots, cover must point
+    at cover.jpg, and every sha256 must match the decoded bytes.
+14. dossier.json must stay under 4 MiB (the dossier contract's own cap),
+    and its text field must list the first-party source.
+15. game/vendor/three.min.js is pre-staged third-party code. It is excluded
+    from all authorship limits and must be copied byte-for-byte unmodified.
+16. Authorship limits (first-party only, vendor excluded): at most 20
+    source files and at most 220 KiB of JavaScript/HTML/CSS under game/.
+    All first-party source must be UTF-8 text.
+17. The output folder may contain only dossier.json, game/ and
+    screenshots/. No caches, logs, node_modules, source maps, or tests.
+18. A static server must be able to serve output/game/index.html and the
+    game must boot to its start screen with zero console errors.
+19. Verification must be repeatable: tests/ checks the screenshot bytes,
+    dimensions, MIME, dossier schema, hashes and caps without editing
+    any artifact. main.ts copies game/ and screenshots/ to
+    MAKEFUN_OUTPUT_DIR (default /output) and builds dossier.json there.
+20. Commit authorship: the game, art pipeline, capture harness, dossier
+    builder and tests are the submitter's own work.

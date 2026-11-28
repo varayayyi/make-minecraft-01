@@ -1,0 +1,13 @@
+{
+  "name": "voxelshift",
+  "version": "2.0.0",
+  "private": true,
+  "description": "VoxelShift v2 — first-person voxel sandbox with gravitational inversion",
+  "type": "module",
+  "scripts": {
+    "serve": "bun run serve.ts",
+    "shots": "bun run scripts/capture.ts",
+    "build": "bun run main.ts",
+    "test": "bun test tests"
+  }
+}
