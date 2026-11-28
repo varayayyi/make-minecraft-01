@@ -54,8 +54,8 @@
   .realm-sub { margin-top: 6px; display: flex; align-items: center; gap: 7px;
     font-family: var(--mono); font-size: 10px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; }
   .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
-  .realm.inverted .pulse-dot { background: var(--magenta); box-shadow: 0 0 10px var(--magenta); }
-  .realm.inverted .realm-name b { color: var(--magenta); }
+  .realm.sky .pulse-dot { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+  .realm.sky .realm-name b { color: var(--cyan); }
 
   .brand { text-align: center; padding-top: 3px; }
   .brand h1 {
@@ -334,14 +334,14 @@
   <div class="card">
     <div class="kicker">A Gravitational Sandbox</div>
     <h1 class="title">VOXEL<span>SHIFT</span></h1>
-    <p class="lede">Mine the Earth for shards. The Celestial Archipelago waits above — and the Zenith Citadel is sealed until five Graviton Shards are yours.</p>
+    <p class="lede">Mine the Earth for shards, then climb the cloud-ruin road through the Celestial Archipelago to the Zenith Citadel at 106 metres. The crown is sealed until five Graviton Shards are yours.</p>
     <div class="controls">
       <div class="control"><div class="k">WASD</div><div class="d">Walk &amp; swim<br>through the void</div></div>
       <div class="control"><div class="k">MOUSE</div><div class="d">Look around<br>Left mine · Right place</div></div>
-      <div class="control"><div class="k">SPACE</div><div class="d">Jump<br>across the gaps</div></div>
+      <div class="control"><div class="k">SPACE</div><div class="d">Jump &amp; bridge<br>ride the aether drafts</div></div>
     </div>
     <button class="cta" id="enterBtn">Enter the World <small>click to lock the mouse</small></button>
-    <div class="footnote">Procedural textures · synthesized audio · runs entirely offline</div>
+    <div class="footnote">Mid-Air Bridging &amp; Sky Ruins Quest · procedural textures · synthesized audio · runs entirely offline</div>
   </div>
 </div>
 
@@ -354,7 +354,6 @@
       <div><b id="vShards">5</b><span>Shards</span></div>
       <div><b id="vBlocks">0</b><span>Blocks Mined</span></div>
       <div><b id="vTime">0:00</b><span>Time</span></div>
-      <div><b id="vFlips">0</b><span>Inversions</span></div>
     </div>
     <button class="cta" id="replayBtn" style="margin-top:30px">Wander the Sky <small>keep exploring</small></button>
   </div>

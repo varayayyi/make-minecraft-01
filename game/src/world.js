@@ -41,20 +41,37 @@ export const INVENTORY = [
 
 export const CITADEL = {
   x: 0, z: -88, islandY: 96, radius: 22,
-  bottomY: 92, plazaY: 97, summitY: 106, crownY: 106,
-  anchor: { x: 0, y: 90.2, z: -88, radius: 4.6 },
-  ascent: { x: 0, y: 106, z: -91.2 },
-  altitude: 106,
+  bottomY: 92, plazaY: 99, plazaRadius: 19, crownY: 106,
 };
 
-// Floating shard pickups, ordered roughly along the ascent.
-export const SHARDS = [
-  { x: 2, y: 58.5, z: 20.5 },
-  { x: -22, y: 60.5, z: -5 },
-  { x: 24, y: 66.5, z: -17 },
-  { x: 30, y: 78.5, z: -57 },
-  { x: 0, y: 88.2, z: -76 },
+// The sky road: one and a half turns of cloud-ruin treads spiralling around the
+// deep void between the highland cliff and the Citadel. Every tread sits exactly
+// one block above the last, so the whole road walks upward on foot — no gravity
+// inversion required.
+const SKY_ROAD = { axisX: 0, axisZ: -45, radius: 25, treads: 56, y0: 44, turns: 1.5 };
+
+export function skyTread(i) {
+  const a = (Math.PI * 2 * SKY_ROAD.turns * i) / (SKY_ROAD.treads - 1);
+  return {
+    x: Math.round(SKY_ROAD.axisX + Math.sin(a) * SKY_ROAD.radius),
+    z: Math.round(SKY_ROAD.axisZ + Math.cos(a) * SKY_ROAD.radius),
+    y: SKY_ROAD.y0 + i,          // block layer; the walkable top is y + 1
+  };
+}
+
+// Aether drafts: updraft columns that carry a player skyward. The one at the
+// foot of the ruins is the way onto the sky road from the highland; it launches
+// at +28 blocks per second and eases off at the lip so landings stay clean.
+export const AETHER_DRAFTS = [
+  { x: 0, z: -14, y0: 20, y1: 46, r: 3 },
 ];
+
+// Graviton Shards, one on every ninth tread of the sky road, at eye height as
+// the player climbs. The last sits two treads below the Citadel threshold.
+export const SHARDS = [9, 19, 29, 39, 49].map((i) => {
+  const t = skyTread(i);
+  return { x: t.x, y: t.y + 2.6, z: t.z };
+});
 
 const CHUNK = 32;
 const Y_MIN = -10;
@@ -103,6 +120,7 @@ export class World {
     this.generateTrees();
     this.generateRuins();
     this.generateIslands();
+    this.generateSkyRoad();
     this.generateCitadel();
   }
 
@@ -136,8 +154,8 @@ export class World {
         }
       }
     }
-    // Hanging voidstone stalactites under the earth, so the inverted sky has
-    // a cathedral ceiling instead of a flat slab.
+    // Hanging voidstone stalactites under the earth, so the void below the
+    // highland has a cathedral ceiling instead of a flat slab.
     const rnd = mulberry32(this.seed + 441);
     for (let i = 0; i < 90; i++) {
       const x = Math.round(-44 + rnd() * 88), z = Math.round(-28 + rnd() * 82);
@@ -278,9 +296,10 @@ export class World {
     this.addIsland(-8, 84, -124, 13, { ore: 6, obsidian: 3 });
     this.addIsland(10, 76, -72, 7, { ore: 3, obsidian: 2 });
     this.addIsland(46, 78, -92, 8, { ore: 4, obsidian: 2 });
-    // Citadel island, deliberately flat-bottomed for the inverted landing.
+    // Citadel island, deliberately flat-bottomed so the sky road can finish on
+    // a clean shelf.
     this.addIsland(CITADEL.x, CITADEL.islandY, CITADEL.z, CITADEL.radius, { bottom: CITADEL.bottomY, ore: 10, obsidian: 5 });
-    // Anchoring rune ring under the citadel.
+    // Rune ring under the citadel, glowing in the void beneath the plaza.
     for (let a = 0; a < 28; a++) {
       const ang = (a / 28) * Math.PI * 2;
       const x = Math.round(CITADEL.x + Math.cos(ang) * 4.4);
@@ -289,26 +308,96 @@ export class World {
     }
   }
 
+  // The floating sky road: ancient cloud-ruin treads spiralling up from the
+  // highland lip to the Citadel's south shelf.
+  generateSkyRoad() {
+    const rnd = mulberry32(this.seed + 6127);
+    for (let i = 0; i < SKY_ROAD.treads; i++) {
+      const t = skyTread(i);
+      const r = 2.3 + (i % 3) * 0.2;
+      const rr = Math.ceil(r);
+      for (let dx = -rr; dx <= rr; dx++)
+        for (let dz = -rr; dz <= rr; dz++) {
+          const d = Math.hypot(dx, dz);
+          if (d > r) continue;
+          const worn = d > r - 1 && (dx + dz + i) % 4 === 0;
+          this.set(t.x + dx, t.y, t.z + dz, worn ? BLOCK.trim : BLOCK.cloud);
+        }
+      // Torn-out rubble hanging under every few treads, so the road reads as
+      // broken ruin masonry drifting in the sky rather than a flat ramp.
+      if (i % 3 === 0) {
+        for (let k = 0; k < 3; k++) {
+          const a = rnd() * Math.PI * 2, d = rnd() * r * 0.7;
+          const x = Math.round(t.x + Math.cos(a) * d), z = Math.round(t.z + Math.sin(a) * d);
+          const len = 1 + Math.floor(rnd() * 3);
+          for (let n = 1; n <= len; n++) this.set(x, t.y - n, z, n === len ? BLOCK.cloudDeep : BLOCK.cloud);
+        }
+      }
+      // A graviton ember under the tread marks the route from below.
+      if (i % 7 === 3) this.set(t.x, t.y - 1, t.z, BLOCK.graviton);
+    }
+  }
+
   generateCitadel() {
-    const { x: cx, z: cz, plazaY } = CITADEL;
-    // Stepped ziggurat above the cloud platform.
+    const { x: cx, z: cz, plazaY, plazaRadius, crownY } = CITADEL;
+
+    // Flatten the island's cloud crest into the plaza first, so the deck is one
+    // continuous walkable level and the sky road meets it without a lip.
+    for (let dx = -plazaRadius; dx <= plazaRadius; dx++)
+      for (let dz = -plazaRadius; dz <= plazaRadius; dz++) {
+        if (Math.hypot(dx, dz) > plazaRadius) continue;
+        for (let y = plazaY + 1; y <= plazaY + 4; y++) this.set(cx + dx, y, cz + dz, 0);
+      }
+
+    // Flat plaza deck: the sky road lands on its southern edge at y = 100.
+    for (let dx = -plazaRadius; dx <= plazaRadius; dx++)
+      for (let dz = -plazaRadius; dz <= plazaRadius; dz++) {
+        const d = Math.hypot(dx, dz);
+        if (d > plazaRadius) continue;
+        this.set(cx + dx, plazaY, cz + dz, d > plazaRadius - 1.4 ? BLOCK.trim : BLOCK.cloud);
+      }
+
+    // Dais step: a one-block shelf ringing the deck, so the sky road's last
+    // treads meet the plaza in single steps instead of a two-block wall.
+    for (let dx = -plazaRadius - 1; dx <= plazaRadius + 1; dx++)
+      for (let dz = -plazaRadius - 1; dz <= plazaRadius + 1; dz++) {
+        const d = Math.hypot(dx, dz);
+        if (d <= plazaRadius || d > plazaRadius + 1) continue;
+        this.set(cx + dx, plazaY - 1, cz + dz, BLOCK.trim);
+      }
+
+    // Stepped tiers, two blocks apart in height, so the grand stair below only
+    // ever has to climb a single block at a time.
     const tiers = [
-      { y: 97, r: 16 }, { y: 99, r: 12.5 }, { y: 101, r: 9.5 },
-      { y: 103, r: 7 }, { y: 105, r: 4.6 },
+      { y: 101, r: 13 }, { y: 103, r: 9.5 }, { y: 105, r: 6 },
     ];
     for (const t of tiers) {
       const rr = Math.ceil(t.r);
       for (let dx = -rr; dx <= rr; dx++)
         for (let dz = -rr; dz <= rr; dz++) {
-          if (Math.hypot(dx, dz) > t.r) continue;
-          this.set(cx + dx, t.y, cz + dz, BLOCK.cloud);
-          if (Math.hypot(dx, dz) > t.r - 0.8) this.set(cx + dx, t.y, cz + dz, BLOCK.trim);
+          const d = Math.hypot(dx, dz);
+          if (d > t.r) continue;
+          this.set(cx + dx, t.y, cz + dz, d > t.r - 0.9 ? BLOCK.trim : BLOCK.cloud);
         }
     }
-    // Crown: a 3x3 golden slab at the summit.
+
+    // Grand stair: six two-deep cloudstone treads climbing the south face, one
+    // block per tread, from the plaza up to the summit level beside the crown.
+    for (let s = 0; s < 6; s++) {
+      const z0 = cz + 18 - 2 * s;
+      for (let dz = 0; dz <= 1; dz++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const id = Math.abs(dx) === 2 || dz === 1 ? BLOCK.trim : BLOCK.cloud;
+          this.set(cx + dx, plazaY + 1 + s, z0 - dz, id);
+          this.set(cx + dx, plazaY + s, z0 - dz, id);
+        }
+    }
+
+    // Crown: a 3x3 golden slab on the summit tier, one step up from the stair.
     for (let dx = -1; dx <= 1; dx++)
       for (let dz = -1; dz <= 1; dz++)
-        this.set(cx + dx, CITADEL.crownY, cz + dz, BLOCK.zenith);
+        this.set(cx + dx, crownY, cz + dz, BLOCK.zenith);
+
     // Four ceremonial towers framing the citadel.
     for (const [sx, sz] of [[-13, -13], [13, -13], [-13, 13], [13, 13]]) {
       const bx = cx + sx, bz = cz + sz;

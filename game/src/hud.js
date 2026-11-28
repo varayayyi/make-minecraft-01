@@ -149,11 +149,13 @@ export class Hud {
     this.el.altFill.style.width = `${Math.min(100, (alt / 128) * 100).toFixed(1)}%`;
   }
 
-  setRealm(inverted, anchored = false) {
-    this.el.realmPanel.classList.toggle('inverted', inverted || anchored);
-    if (anchored) {
-      this.el.realmName.innerHTML = 'Sky Realm <b>[Anchored]</b>';
-      this.el.realmSub.textContent = 'Zenith gravity anchor'; 
+  // The realm panel tracks altitude: the highland is Earth, anything above the
+  // cloud line is the sky realm the ruins climb through.
+  setRealm(sky = false) {
+    this.el.realmPanel.classList.toggle('sky', sky);
+    if (sky) {
+      this.el.realmName.innerHTML = 'Sky Realm <b>[Aloft]</b>';
+      this.el.realmSub.textContent = 'Aether currents · 1.0 g';
     } else {
       this.el.realmName.innerHTML = 'Earth <b>[Normal]</b>';
       this.el.realmSub.textContent = 'Gravity 1.0 g';
@@ -191,11 +193,10 @@ export class Hud {
   showStart(show) { this.el.start.classList.toggle('hidden', !show); }
   showPause(show) { this.el.pause.classList.toggle('hidden', !show); }
 
-  showVictory({ shards, blocks, time, flips }) {
+  showVictory({ shards, blocks, time }) {
     document.getElementById('vShards').textContent = String(shards);
     document.getElementById('vBlocks').textContent = String(blocks);
     document.getElementById('vTime').textContent = time;
-    document.getElementById('vFlips').textContent = String(flips);
     this.el.victory.classList.remove('hidden');
   }
   hideVictory() { this.el.victory.classList.add('hidden'); }

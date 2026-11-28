@@ -149,30 +149,6 @@ export class Soundscape {
     this.tone({ freq: 150, to: 90, dur: 0.18, type: 'square', gain: 0.05 });
   }
 
-  invert(up = true) {
-    if (!this.ready) return;
-    const ctx = this.ctx, t = this.now();
-    // Deep sci-fi warp: a filtered noise swell plus a falling sub tone.
-    const src = ctx.createBufferSource();
-    src.buffer = this.noise;
-    src.loop = true;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 1.2;
-    filter.frequency.setValueAtTime(up ? 180 : 2200, t);
-    filter.frequency.exponentialRampToValueAtTime(up ? 3400 : 140, t + 0.85);
-    filter.frequency.exponentialRampToValueAtTime(up ? 260 : 1900, t + 1.5);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.42, t + 0.22);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-    src.connect(filter); filter.connect(g); g.connect(this.master);
-    src.start(t); src.stop(t + 1.7);
-    this.tone({ freq: up ? 240 : 90, to: up ? 58 : 300, dur: 1.3, type: 'sine', gain: 0.2 });
-    this.tone({ freq: up ? 480 : 140, to: up ? 120 : 620, dur: 1.1, type: 'triangle', gain: 0.07, delay: 0.05 });
-    this.noiseBurst({ dur: 0.5, freq: 3200, sweepTo: 400, q: 0.5, gain: 0.16, type: 'bandpass', delay: 0.9 });
-  }
-
   shard() {
     if (!this.ready) return;
     [880, 1320, 1760].forEach((f, i) => this.tone({ freq: f, dur: 0.5, type: 'sine', gain: 0.12, delay: i * 0.055 }));

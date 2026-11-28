@@ -1,6 +1,6 @@
-// First-person controller: AABB voxel collision, pointer-lock look, a smooth
-// 180-degree gravity flip, and enough air control to fly the sky realm.
-import { clamp, easeInOut } from './core.js';
+// First-person controller: AABB voxel collision, pointer-lock look, jumping and
+// enough air control to thread the sky road.
+import { clamp } from './core.js';
 
 const RADIUS = 0.32;
 const HEIGHT = 1.8;
@@ -8,10 +8,8 @@ const EYE = 1.62;
 const WALK = 5.2;
 const SNEAK = 2.15;
 const GRAVITY = 25;
-const GRAVITY_INVERTED = 17;
 const JUMP = 8.6;
 const MAX_FALL = 30;
-const MAX_RISE = 15;
 
 export class Player {
   constructor(world, camera) {
@@ -43,7 +41,6 @@ export class Player {
   }
 
   get inverted() { return this.gravSign < 0; }
-  get upSign() { return this.gravSign; }
 
   spawn(x, z) {
     this.gravSign = 1;
@@ -70,41 +67,12 @@ export class Player {
     this.grounded = true;
   }
 
-  setPose(x, y, z, yaw, pitch, inverted = false) {
-    this.pos.set(x, y, z);
-    this.vel.set(0, 0, 0);
-    this.yaw = yaw;
-    this.pitch = pitch;
-    this.gravSign = inverted ? -1 : 1;
-    this.roll = inverted ? Math.PI : 0;
-    this.rollTarget = this.roll;
-    this.grounded = inverted;
-  }
-
   look(dx, dy) {
     const sens = 0.0022;
     const inv = this.inverted ? -1 : 1;
     this.yaw -= dx * sens * inv;
     this.pitch -= dy * sens;
     this.pitch = clamp(this.pitch, -1.52, 1.52);
-  }
-
-  toggle() {
-    this.gravSign *= -1;
-    this.rollTarget = this.gravSign < 0 ? Math.PI : 0;
-    this.grounded = false;
-    if (this.gravSign < 0) {
-      // Calm, controlled in-place gravity flip: no rocket thrust.
-      this.vel.y = 0;
-    } else {
-      this.vel.y = Math.min(this.vel.y, -2.2);
-    }
-    return this.gravSign < 0;
-  }
-
-  anchor() {
-    this.gravSign = 1;
-    this.rollTarget = 0;
   }
 
   collideAt(px, py, pz) {
@@ -174,15 +142,14 @@ export class Player {
       return;
     }
     const up = this.gravSign;
-    // Camera roll tween (gravity visual inversion).
+    // Camera roll tween. Staged screenshots roll the view; play never does.
     if (this.roll !== this.rollTarget) {
       const dir = Math.sign(this.rollTarget - this.roll);
       this.roll += dir * dt * (Math.PI / 1.05);
       if ((dir > 0 && this.roll > this.rollTarget) || (dir < 0 && this.roll < this.rollTarget)) this.roll = this.rollTarget;
     }
 
-    const groundedGravity = up > 0 ? GRAVITY : GRAVITY_INVERTED;
-    this.vel.y -= groundedGravity * up * dt;
+    this.vel.y -= GRAVITY * up * dt;
     if (this.vel.y > MAX_FALL) this.vel.y = MAX_FALL;
     if (this.vel.y < -MAX_FALL) this.vel.y = -MAX_FALL;
 
@@ -216,19 +183,10 @@ export class Player {
       }
     }
 
-    // Jump on Earth; a steady drift thruster while inverted, so the sky
-    // archipelago can actually be navigated.
-    if (allowMove) {
-      if (keys.Space) {
-        if (this.inverted) {
-          this.vel.y = Math.min(MAX_RISE, this.vel.y + 44 * dt);
-          if (this.grounded && this.vel.y > 1.5) this.grounded = false;
-        } else if (this.grounded) {
-          this.vel.y = JUMP;
-          this.grounded = false;
-          if (this.onJump) this.onJump();
-        }
-      }
+    if (allowMove && keys.Space && this.grounded) {
+      this.vel.y = JUMP;
+      this.grounded = false;
+      if (this.onJump) this.onJump();
     }
 
     const fallStartY = this.pos.y;

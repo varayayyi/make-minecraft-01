@@ -1,6 +1,6 @@
-// VoxelShift v2 — game orchestration. Builds the renderer, world and player,
-// then runs the mining / gravity-flip / shard-collecting loop.
-import { createWorld, BLOCK, DEFS, CITADEL, SHARDS, HOTBAR } from './world.js';
+// VoxelShift v3 — game orchestration. Builds the renderer, world and player,
+// then runs the mining / sky-road / shard-collecting loop.
+import { createWorld, BLOCK, DEFS, CITADEL, SHARDS, AETHER_DRAFTS } from './world.js';
 import { buildAtlas } from './textures.js';
 import { createEnvironment } from './environment.js';
 import { Player } from './player.js';
@@ -8,17 +8,22 @@ import { Viewmodel } from './viewmodel.js';
 import { Particles } from './particles.js';
 import { Soundscape } from './audio.js';
 import { Hud } from './hud.js';
-import { mulberry32 } from './core.js';
+import { clamp, mulberry32 } from './core.js';
 
-function haloTexture() {
+function haloTexture(
+  core = 'rgba(255,255,255,1)',
+  mid = 'rgba(255,170,240,0.8)',
+  rim = 'rgba(255,90,214,0.25)',
+  edge = 'rgba(255,90,214,0)',
+) {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 64;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(255,170,240,0.8)');
-  g.addColorStop(0.6, 'rgba(255,90,214,0.25)');
-  g.addColorStop(1, 'rgba(255,90,214,0)');
+  g.addColorStop(0, core);
+  g.addColorStop(0.25, mid);
+  g.addColorStop(0.6, rim);
+  g.addColorStop(1, edge);
   ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 }
@@ -30,14 +35,13 @@ export class Game {
     this.started = false;
     this.paused = false;
     this.elapsed = 0;
-    this.flips = 0;
     this.mined = 0;
     this.shards = 0;
-    this.anchored = false;
+    this.skyRealm = false;
     this.victoryShown = false;
     this.mouseLeft = false;
     this.mineCooldown = 0;
-    this.flipCooldown = 0;
+    this.breeze = mulberry32(4242);
     this.keys = Object.create(null);
     this.temp = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster();
@@ -84,6 +88,7 @@ export class Game {
 
     this.buildShards();
     this.buildBeacon();
+    this.buildDrafts();
     this.buildHighlight();
     this.bindInput();
     this.hud.onInventoryPick = (id) => this.hud.setSlot(this.hud.selected, id);
@@ -139,6 +144,95 @@ export class Game {
     group.add(outer, inner);
     this.scene.add(group);
     this.beacon = { group, outer, inner };
+  }
+
+  // Aether drafts: glowing updraft columns. The glass shell and bright core
+  // read as fast-rising air; the sprite at the foot pools light on the ground.
+  buildDrafts() {
+    const glow = haloTexture(
+      'rgba(255,255,255,1)',
+      'rgba(186,246,255,0.75)',
+      'rgba(96,220,255,0.22)',
+      'rgba(96,220,255,0)',
+    );
+    this.drafts = AETHER_DRAFTS.map((spec) => {
+      const h = spec.y1 - spec.y0;
+      const group = new THREE.Group();
+      group.position.set(spec.x, spec.y0 + h / 2, spec.z);
+      const shell = new THREE.Mesh(
+        new THREE.CylinderGeometry(spec.r, spec.r * 0.7, h, 16, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x9fe9ff, transparent: true, opacity: 0.14, side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+        })
+      );
+      const core = new THREE.Mesh(
+        new THREE.CylinderGeometry(spec.r * 0.44, spec.r * 0.26, h, 12, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0xe8feff, transparent: true, opacity: 0.3, side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+        })
+      );
+      const foot = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glow, color: 0x9fe9ff, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      foot.scale.set(spec.r * 4.6, spec.r * 1.7, 1);
+      foot.position.set(0, -h / 2 + 1.6, 0);
+      group.add(shell, core, foot);
+      this.scene.add(group);
+      return { spec, group, shell, core, foot, emit: 0 };
+    });
+  }
+
+  // The updraft itself: +28 blocks/second at the base, easing to a gentle
+  // crest at the lip so the player floats off onto the first ruin tread.
+  applyDrafts() {
+    const p = this.player;
+    for (const d of AETHER_DRAFTS) {
+      const dx = p.pos.x - d.x, dz = p.pos.z - d.z;
+      if (dx * dx + dz * dz > d.r * d.r) continue;
+      if (p.pos.y < d.y0 || p.pos.y > d.y1) continue;
+      const t = clamp((p.pos.y - d.y0) / (d.y1 - d.y0), 0, 1);
+      // Full +28 lift through the body of the column, easing to a soft crest at
+      // the lip so the player pops out above the first tread instead of
+      // shooting past it.
+      const ease = clamp((t - 0.55) / 0.45, 0, 1);
+      p.vel.y = 28 - 25 * ease * ease;
+      // The rising air cushions sideways drift, so a player who walks straight
+      // in is still carried up rather than slipping out the side.
+      p.vel.x *= 0.75;
+      p.vel.z *= 0.75;
+      p.grounded = false;
+    }
+  }
+
+  updateDrafts(dt, t) {
+    for (const d of this.drafts) {
+      const s = d.spec;
+      d.group.rotation.y += dt * 0.35;
+      const pulse = 0.5 + Math.sin(t * 1.7) * 0.5;
+      d.shell.material.opacity = 0.1 + pulse * 0.07;
+      d.core.material.opacity = 0.22 + pulse * 0.16;
+      d.foot.material.opacity = 0.6 + pulse * 0.3;
+      if (this.freezeParticles) continue;
+      d.emit -= dt;
+      if (d.emit > 0) continue;
+      d.emit = 0.11;
+      const rnd = this.breeze;
+      const y = s.y0 + 2 + rnd() * Math.max(1, s.y1 - s.y0 - 4);
+      this.particles.burst(
+        s.x + (rnd() - 0.5) * s.r * 1.6, y, s.z + (rnd() - 0.5) * s.r * 1.6,
+        ['#9fe9ff', '#e8feff', '#7fe7ff', '#ffffff'], 4, 0.3, 9
+      );
+    }
+  }
+
+  updateRealm() {
+    const sky = this.player.pos.y > 46;
+    if (sky === this.skyRealm) return;
+    this.skyRealm = sky;
+    this.hud.setRealm(sky);
   }
 
   buildHighlight() {
@@ -389,7 +483,7 @@ export class Game {
     this.victoryAt = performance.now();
     const secs = Math.floor(this.elapsed);
     const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    this.hud.showVictory({ shards: this.shards, blocks: this.mined, time, flips: this.flips });
+    this.hud.showVictory({ shards: this.shards, blocks: this.mined, time });
     if (document.pointerLockElement) document.exitPointerLock();
     this.paused = true;
     this.mouseLeft = false;
@@ -398,41 +492,14 @@ export class Game {
 
   rescue() {
     this.player.spawn(0, 28);
-    this.player.gravSign = 1;
-    this.player.roll = 0;
-    this.player.rollTarget = 0;
-    this.anchored = false;
     this.hud.setRealm(false);
+    this.skyRealm = false;
     this.hud.flash(0.8, 600);
     this.hud.toast('The void returns you to the cliff', 'cyan');
   }
 
-  checkCitadel() {
-    if (this.anchored || this.victoryShown) return;
-    const p = this.player;
-    if (!p.inverted) return;
-    const d = Math.hypot(p.pos.x - CITADEL.anchor.x, p.pos.z - CITADEL.anchor.z);
-    if (d > CITADEL.anchor.radius) return;
-    if (Math.abs(p.pos.y - CITADEL.anchor.y) > 4.6) return;
-    this.anchored = true;
-    p.pos.set(CITADEL.ascent.x, CITADEL.ascent.y, CITADEL.ascent.z);
-    p.vel.set(0, 0, 0);
-    p.yaw = Math.PI;
-    p.pitch = -0.34;
-    p.gravSign = 1;
-    p.roll = 0;
-    p.rollTarget = 0;
-    p.grounded = true;
-    this.audio.fanfare();
-    this.hud.flash(1, 1500);
-    this.hud.setRealm(false, true);
-    this.hud.toast('Zenith Anchor engaged — the Citadel restores your gravity', 'cyan');
-    this.hud.setAltitude(p.pos.y);
-  }
-
   update(dt) {
     this.elapsed += dt;
-    this.flipCooldown = Math.max(0, this.flipCooldown - dt);
     this.mineCooldown = Math.max(0, this.mineCooldown - dt);
     if (this.mouseLeft && this.mineCooldown <= 0 && !this.shot) this.interact(true);
 
@@ -444,7 +511,8 @@ export class Game {
         this.player.vel.set(0, 0, 0);
       } else {
         this.player.update(dt, this.keys, active);
-        this.checkCitadel();
+        if (active) this.applyDrafts();
+        this.updateRealm();
       }
     }
 
@@ -472,6 +540,7 @@ export class Game {
     }
 
     if (!this.freezeParticles) this.particles.update(dt);
+    this.updateDrafts(dt, t);
     this.env.update(dt, this.camera, t);
 
     // Target highlight + contextual prompt.
