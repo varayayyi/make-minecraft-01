@@ -32,6 +32,8 @@ export class Player {
     this.stepAccum = 0;
     this.speed = 0;
     this.frozen = false;
+    this.paused = false;
+    this.hud = null;
     this.onFootstep = null;
     this.eyePoint = new THREE.Vector3();
     this._dir = new THREE.Vector3();
@@ -92,12 +94,8 @@ export class Player {
     this.rollTarget = this.gravSign < 0 ? Math.PI : 0;
     this.grounded = false;
     if (this.gravSign < 0) {
-      // Instant gravity lift: push the body clear of the ground blocks it now
-      // hangs from, then launch upward toward the sky islands.
-      this.pos.y += 1.25;
-      let guard = 0;
-      while (this.collideAt(this.pos.x, this.pos.y, this.pos.z) && guard++ < 32) this.pos.y += 0.2;
-      this.vel.y = Math.max(this.vel.y, 11);
+      // Calm, controlled in-place gravity flip: no rocket thrust.
+      this.vel.y = 0;
     } else {
       this.vel.y = Math.min(this.vel.y, -2.2);
     }
@@ -171,6 +169,10 @@ export class Player {
   }
 
   update(dt, keys, allowMove = true) {
+    if (this.paused || (this.hud && this.hud.inventoryOpen)) {
+      this.vel.set(0, 0, 0);
+      return;
+    }
     const up = this.gravSign;
     // Camera roll tween (gravity visual inversion).
     if (this.roll !== this.rollTarget) {
@@ -204,9 +206,14 @@ export class Player {
       this.vel.x += (this._wish.x * targetSpeed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (this._wish.z * targetSpeed - this.vel.z) * Math.min(1, accel * dt);
     } else if (allowMove) {
-      const damp = this.grounded ? Math.min(1, 14 * dt) : Math.min(1, 1.2 * dt);
-      this.vel.x *= 1 - damp;
-      this.vel.z *= 1 - damp;
+      if (this.grounded) {
+        this.vel.x = 0;
+        this.vel.z = 0;
+      } else {
+        const damp = Math.min(1, 1.2 * dt);
+        this.vel.x *= 1 - damp;
+        this.vel.z *= 1 - damp;
+      }
     }
 
     // Jump on Earth; a steady drift thruster while inverted, so the sky

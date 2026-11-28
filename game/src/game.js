@@ -45,6 +45,8 @@ export class Game {
     this.shots = [];
     this.shotExtraSwing = 0;
     this.freezeParticles = false;
+    this.mouseRight = false;
+    this.bridgeCooldown = 0;
   }
 
   init() {
@@ -71,6 +73,7 @@ export class Game {
 
     this.player = new Player(this.world, this.camera);
     this.player.spawn(0, 28);
+    this.player.hud = this.hud;
     this.player.onFootstep = () => this.audio.footstep();
     this.player.onLand = (v) => this.audio.land(v);
     this.player.onJump = () => this.audio.jump();
@@ -185,10 +188,11 @@ export class Game {
         this.mineCooldown = 0;
         this.interact(true);
       } else if (e.button === 2) {
+        this.mouseRight = true;
         this.interact(false);
       }
     });
-    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseLeft = false; });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseLeft = false; if (e.button === 2) this.mouseRight = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('mousemove', (e) => {
@@ -276,6 +280,7 @@ export class Game {
     this.hud.showPause(false);
     this.paused = true;
     this.mouseLeft = false;
+    this.mouseRight = false;
     this.keys = Object.create(null);
     if (document.pointerLockElement) document.exitPointerLock();
   }
@@ -398,6 +403,7 @@ export class Game {
     if (document.pointerLockElement) document.exitPointerLock();
     this.paused = true;
     this.mouseLeft = false;
+    this.mouseRight = false;
   }
 
   rescue() {
@@ -440,11 +446,27 @@ export class Game {
     this.mineCooldown = Math.max(0, this.mineCooldown - dt);
     if (this.mouseLeft && this.mineCooldown <= 0 && !this.shot) this.interact(true);
 
-    const active = this.started && !this.paused;
+    this.player.paused = this.paused || (this.hud && this.hud.inventoryOpen);
+    this.player.hud = this.hud;
+    const active = this.started && !this.paused && !(this.hud && this.hud.inventoryOpen);
     if (!this.shot) {
-      this.player.update(dt, this.keys, active);
-      this.checkCitadel();
+      if (this.paused || (this.hud && this.hud.inventoryOpen)) {
+        this.player.vel.set(0, 0, 0);
+      } else {
+        this.player.update(dt, this.keys, active);
+        this.checkCitadel();
+      }
     }
+
+    // Easy bridging: while crouching and holding right click, repeatedly place
+    // blocks forward along the edge for smooth gap bridging.
+    if (this.started && !this.paused && !this.shot && this.mouseRight && (this.keys.ShiftLeft || this.keys.ShiftRight)) {
+      if (this.bridgeCooldown <= 0) {
+        this.interact(false);
+        this.bridgeCooldown = 0.18;
+      }
+    }
+    this.bridgeCooldown = Math.max(0, this.bridgeCooldown - dt);
 
     // Shards spin and bob.
     const t = this.elapsed;
