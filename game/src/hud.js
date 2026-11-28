@@ -1,11 +1,12 @@
 // All HUD state lives here; game.js only calls setters.
-import { BLOCK, DEFS, HOTBAR } from './world.js';
+import { BLOCK, DEFS, HOTBAR, INVENTORY } from './world.js';
 import { tileIcon } from './textures.js';
 
 const SHORT = {
   [BLOCK.grass]: 'Grass', [BLOCK.dirt]: 'Dirt', [BLOCK.stone]: 'Stone',
   [BLOCK.cobble]: 'Cobble', [BLOCK.log]: 'Oak Log', [BLOCK.planks]: 'Planks',
   [BLOCK.cloud]: 'Cloud', [BLOCK.obsidian]: 'Void', [BLOCK.graviton]: 'Graviton',
+  [BLOCK.zenith]: 'Zenith', [BLOCK.lightstone]: 'Light', [BLOCK.glass]: 'Glass',
 };
 
 export class Hud {
@@ -30,11 +31,16 @@ export class Hud {
       gLabel: document.getElementById('gLabel'),
       flash: document.getElementById('warpflash'),
       hint: document.getElementById('hint'),
+      inventory: document.getElementById('inventory'),
+      invGrid: document.getElementById('invGrid'),
     };
     this.slots = [];
     this.selected = 0;
+    this.inventoryOpen = false;
+    this.onInventoryPick = null;
     this.lastAlt = null;
     this.buildHotbar();
+    this.buildInventory();
     this.buildGems();
     this.setShards(0);
     this.setAltitude(20);
@@ -47,20 +53,71 @@ export class Hud {
       slot.className = 'slot' + (i === 0 ? ' active' : '');
       const img = document.createElement('canvas');
       img.width = 16; img.height = 16;
-      const ctx = img.getContext('2d');
-      const src = tileIcon(DEFS[id].top ?? DEFS[id].all);
-      const picture = new Image();
-      picture.onload = () => ctx.drawImage(picture, 0, 0);
-      picture.src = src;
       const key = document.createElement('div');
       key.className = 'key'; key.textContent = String(i + 1);
       const label = document.createElement('div');
-      label.className = 'label'; label.textContent = SHORT[id] || DEFS[id].name;
+      label.className = 'label';
       slot.append(img, key, label);
-      slot.title = `${DEFS[id].name} (${i + 1})`;
       this.el.hotbar.appendChild(slot);
       this.slots.push(slot);
+      this.renderSlot(i, id);
     });
+  }
+
+  renderSlot(index, id) {
+    const slot = this.slots[index];
+    if (!slot) return;
+    const canvas = slot.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 16, 16);
+    const picture = new Image();
+    picture.onload = () => { ctx.clearRect(0, 0, 16, 16); ctx.drawImage(picture, 0, 0); };
+    picture.src = tileIcon(DEFS[id].top ?? DEFS[id].all ?? DEFS[id].side);
+    slot.querySelector('.label').textContent = SHORT[id] || DEFS[id].name;
+    slot.title = `${DEFS[id].name} (${index + 1})`;
+  }
+
+  // Retarget a hotbar slot from the inventory.
+  setSlot(index, id) {
+    HOTBAR[index] = id;
+    this.renderSlot(index, id);
+    this.select(index);
+    this.toast(`${DEFS[id].name} → slot ${index + 1}`);
+  }
+
+  buildInventory() {
+    this.invCells = [];
+    for (let i = 0; i < 36; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'inv-cell';
+      this.el.invGrid.appendChild(cell);
+      this.invCells.push(cell);
+    }
+    INVENTORY.forEach((id, i) => {
+      const cell = this.invCells[i];
+      cell.classList.add('filled');
+      cell.dataset.id = String(id);
+      cell.title = DEFS[id].name;
+      const img = document.createElement('canvas');
+      img.width = 16; img.height = 16;
+      const ctx = img.getContext('2d');
+      const picture = new Image();
+      picture.onload = () => ctx.drawImage(picture, 0, 0);
+      picture.src = tileIcon(DEFS[id].top ?? DEFS[id].all ?? DEFS[id].side);
+      const label = document.createElement('div');
+      label.className = 'inv-label';
+      label.textContent = SHORT[id] || DEFS[id].name;
+      cell.append(img, label);
+      cell.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.onInventoryPick) this.onInventoryPick(id);
+      });
+    });
+  }
+
+  showInventory(show) {
+    this.inventoryOpen = !!show;
+    this.el.inventory.classList.toggle('hidden', !show);
   }
 
   buildGems() {

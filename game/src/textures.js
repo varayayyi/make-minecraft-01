@@ -2,13 +2,14 @@
 // RNG. No image files, no network, no filters -- just 16x16 pixel art.
 import { mulberry32 } from './core.js';
 
-const TILE = 16, COLS = 4, ROWS = 4, ATLAS = TILE * COLS;
+const TILE = 16, COLS = 5, ROWS = 4, ATLAS = TILE * COLS;
 
 export const TILES = {
   grassTop: 0, grassSide: 1, dirt: 2, stone: 3,
   cobble: 4, logSide: 5, logTop: 6, planks: 7,
   cloud: 8, obsidian: 9, graviton: 10, zenith: 11,
   leaves: 12, cloudDeep: 13, trim: 14, voidEdge: 15,
+  lightstone: 16, glass: 17,
 };
 
 let atlasCanvas = null;
@@ -308,6 +309,42 @@ function paintVoidEdge(put, rnd) {
   }
 }
 
+function paintLightstone(put, rnd) {
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+    const n = rnd();
+    put(x, y, n > 0.86 ? '#fff8d6' : n > 0.55 ? '#ffe9a8' : n > 0.22 ? '#f2cf74' : '#d9ae4f');
+  }
+  // Dark inlay border and a hot glowing core.
+  for (let i = 0; i < TILE; i++) {
+    put(i, 0, '#8a6a2e'); put(i, 15, '#8a6a2e'); put(0, i, '#8a6a2e'); put(15, i, '#8a6a2e');
+  }
+  for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    put(x, y, d < 2.2 ? '#fffdf0' : d < 4.4 ? '#ffeeb2' : '#f3d47e');
+  }
+  for (let i = 0; i < 8; i++) put(1 + Math.floor(rnd() * 14), 1 + Math.floor(rnd() * 14), '#fffbdc');
+}
+
+function paintGlass(put, rnd) {
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+    const n = rnd();
+    put(x, y, n > 0.9 ? '#dff6ff' : n > 0.55 ? '#a9dfef' : n > 0.25 ? '#8ecfe4' : '#7bbdd4');
+  }
+  for (let i = 0; i < TILE; i++) {
+    put(i, 0, '#e8fbff'); put(i, 15, '#5d8fa3'); put(0, i, '#e8fbff'); put(15, i, '#5d8fa3');
+  }
+  // Diagonal specular streaks through the panes.
+  for (let s = 0; s < 3; s++) {
+    let x = 2 + s * 4, y = 13;
+    for (let i = 0; i < 6; i++) {
+      put(x, y, i % 2 ? '#f4fdff' : '#cdf2ff');
+      x += 1; y -= 2;
+      if (x > 14 || y < 1) break;
+    }
+  }
+  for (let i = 0; i < 6; i++) put(2 + Math.floor(rnd() * 12), 2 + Math.floor(rnd() * 12), '#ffffff');
+}
+
 export function buildAtlas() {
   if (atlasCanvas) return { canvas: atlasCanvas, texture: atlasTexture };
   const canvas = document.createElement('canvas');
@@ -331,6 +368,8 @@ export function buildAtlas() {
   paintTile(ctx, TILES.cloudDeep, 109, (put, rnd) => paintCloud(put, rnd, true));
   paintTile(ctx, TILES.trim, 113, paintTrim);
   paintTile(ctx, TILES.voidEdge, 127, paintVoidEdge);
+  paintTile(ctx, TILES.lightstone, 131, paintLightstone);
+  paintTile(ctx, TILES.glass, 137, paintGlass);
 
   atlasCanvas = canvas;
   const tex = new THREE.CanvasTexture(canvas);

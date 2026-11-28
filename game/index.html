@@ -247,6 +247,39 @@
   #pause .title { font-size: 38px; letter-spacing: .2em; }
   #pause p { margin-top: 16px; font-family: var(--mono); font-size: 9px; letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }
 
+  /* ---------- inventory ---------- */
+  #inventory { z-index: 30; }
+  #inventory .card {
+    width: min(660px, calc(100vw - 60px)); padding: 22px 24px 20px; text-align: left;
+    background: rgba(8, 13, 24, .92); border: 1px solid rgba(136, 190, 255, .22);
+    border-radius: 12px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .05);
+    backdrop-filter: blur(10px);
+  }
+  .inv-title { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .inv-title h2 { font-family: var(--serif); font-weight: 400; font-size: 24px; letter-spacing: .06em; color: var(--text); }
+  .inv-title span { font-family: var(--mono); font-size: 8px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; }
+  .inv-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
+  .inv-cell {
+    position: relative; aspect-ratio: 1; border-radius: 6px;
+    border: 1px solid rgba(132, 170, 220, .12); background: rgba(18, 28, 46, .6);
+    display: grid; place-items: center; transition: border-color .16s, transform .16s, box-shadow .16s;
+  }
+  .inv-cell.filled {
+    cursor: pointer; border-color: rgba(132, 170, 220, .26);
+    background: linear-gradient(180deg, rgba(32, 47, 72, .75), rgba(12, 19, 33, .82));
+  }
+  .inv-cell.filled:hover {
+    border-color: rgba(243, 196, 99, .9); transform: translateY(-2px);
+    box-shadow: 0 0 0 1px rgba(243, 196, 99, .3), 0 6px 18px rgba(0, 0, 0, .45);
+  }
+  .inv-cell canvas { width: 30px; height: 30px; image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+  .inv-label {
+    position: absolute; bottom: -1px; left: 0; right: 0; text-align: center; pointer-events: none;
+    font-family: var(--mono); font-size: 6px; letter-spacing: .02em; color: rgba(200, 220, 245, .62);
+    text-transform: uppercase;
+  }
+  .inv-foot { margin-top: 14px; text-align: center; font-family: var(--mono); font-size: 8px; letter-spacing: .18em; color: var(--dim); text-transform: uppercase; }
+
   /* shot mode: staged frames control their own HUD via body class */
   body.shot #hud { pointer-events: none; }
   body.shot .toasts { display: none; }
@@ -302,7 +335,7 @@
 
   <div class="bottom">
     <div class="hotbar panel" id="hotbar"></div>
-    <div class="hint" id="hint">1–9 select block · left click mine · right click place · G invert gravity</div>
+    <div class="hint" id="hint">1–9 select · LMB mine · RMB place · Shift sneak · E inventory · G invert gravity</div>
   </div>
 
   <button id="gravityBtn" title="Invert gravity (G)">
@@ -316,6 +349,14 @@
   </button>
 
   <div class="toasts" id="toasts"></div>
+</div>
+
+<div id="inventory" class="overlay hidden">
+  <div class="card">
+    <div class="inv-title"><h2>Inventory</h2><span>Click an item to load the selected hotbar slot</span></div>
+    <div class="inv-grid" id="invGrid"></div>
+    <div class="inv-foot">E or Esc to close · 1–9 select hotbar slot</div>
+  </div>
 </div>
 
 <div id="start" class="overlay">

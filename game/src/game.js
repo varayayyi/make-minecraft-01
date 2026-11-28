@@ -83,6 +83,7 @@ export class Game {
     this.buildBeacon();
     this.buildHighlight();
     this.bindInput();
+    this.hud.onInventoryPick = (id) => this.hud.setSlot(this.hud.selected, id);
     this.hud.setRealm(false);
     this.hud.setAltitude(this.player.pos.y);
     this.addResize();
@@ -165,6 +166,8 @@ export class Game {
       this.keys[e.code] = true;
       if (this.shot) return;
       if (e.code === 'KeyG') this.toggleGravity();
+      if (e.code === 'KeyE') { this.toggleInventory(); return; }
+      if (e.code === 'Escape') { if (this.hud.inventoryOpen) this.closeInventory(); return; }
       if (/^Digit[1-9]$/.test(e.code)) {
         this.hud.select(Number(e.code.slice(5)) - 1);
       }
@@ -196,7 +199,7 @@ export class Game {
    document.addEventListener('pointerlockchange', () => {
       if (this.shot) return;
       const locked = document.pointerLockElement === canvas;
-      if (!locked && this.started && !this.victoryShown) {
+      if (!locked && this.started && !this.victoryShown && !this.hud.inventoryOpen) {
         this.paused = true;
         this.hud.showPause(true);
       } else if (locked) {
@@ -260,6 +263,26 @@ export class Game {
     this.hud.flash(inverted ? 0.85 : 0.55, inverted ? 1000 : 800);
     this.hud.setRealm(inverted);
     this.hud.toast(inverted ? 'Gravity inverted — the Earth is your ceiling' : 'Gravity restored — falling home', inverted ? '' : 'cyan');
+  }
+
+  toggleInventory() {
+    if (this.shot || !this.started || this.victoryShown) return;
+    if (this.hud.inventoryOpen) this.closeInventory();
+    else this.openInventory();
+  }
+
+  openInventory() {
+    this.hud.showInventory(true);
+    this.hud.showPause(false);
+    this.paused = true;
+    this.mouseLeft = false;
+    this.keys = Object.create(null);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  closeInventory() {
+    this.hud.showInventory(false);
+    this.lock();
   }
 
   interact(isMine) {
@@ -353,7 +376,12 @@ export class Game {
     const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
     if (this.world.isSolid(x, y, z)) return;
     const b = this.player.bodyAABB();
-    if (x < b.x + b.r && x + 1 > b.x - b.r && z < b.z + b.r && z + 1 > b.z - b.r && y < b.y1 && y + 1 > b.y0) return;
+    const overlapsXZ = x < b.x + b.r && x + 1 > b.x - b.r && z < b.z + b.r && z + 1 > b.z - b.r;
+    // Only reject blocks that would engulf the torso or head. A block at foot
+    // level (a one-block step) or placed downward at a cliff lip is legal, so
+    // players can bridge right beneath themselves without false rejections.
+    const overlapsBody = y + 1 > b.y0 + 1.05 && y < b.y1 - 0.5;
+    if (overlapsXZ && overlapsBody && hit.ny >= 0) return;
     const id = this.hud.blockId();
     this.world.edit(x, y, z, id);
     this.audio.place();

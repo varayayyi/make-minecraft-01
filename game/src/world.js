@@ -8,6 +8,7 @@ export const BLOCK = {
   air: 0, grass: 1, dirt: 2, stone: 3, cobble: 4, log: 5, planks: 6,
   cloud: 7, obsidian: 8, graviton: 9, zenith: 10, leaves: 11,
   voidEdge: 12, trim: 13, cloudDeep: 14,
+  lightstone: 15, glass: 16,
 };
 
 export const DEFS = {
@@ -25,10 +26,18 @@ export const DEFS = {
   [BLOCK.voidEdge]: { name: 'Voidstone', all: TILES.voidEdge, palette: ['#211832', '#171124', '#6a4bb0', '#0c0814'] },
   [BLOCK.trim]: { name: 'Golden Trim', all: TILES.trim, glow: true, palette: ['#e8c273', '#b98c3e', '#fff0b8', '#5d441a'] },
   [BLOCK.cloudDeep]: { name: 'Deep Cloudstone', all: TILES.cloudDeep, palette: ['#93a2b8', '#7b8aa0', '#c2d6e6', '#5e6b7e'] },
+  [BLOCK.lightstone]: { name: 'Glowing Light Stone', all: TILES.lightstone, glow: true, palette: ['#fff0b8', '#ffe39a', '#e8c273', '#8a6a2e'] },
+  [BLOCK.glass]: { name: 'Crystal Glass', all: TILES.glass, palette: ['#bfe9f5', '#8fd8ee', '#e8fbff', '#5d8fa3'] },
 };
 
 // Hotbar order (1..9).
 export const HOTBAR = [BLOCK.grass, BLOCK.dirt, BLOCK.stone, BLOCK.cobble, BLOCK.log, BLOCK.planks, BLOCK.cloud, BLOCK.obsidian, BLOCK.graviton];
+
+// Everything the inventory offers (E). Index order is the grid order.
+export const INVENTORY = [
+  BLOCK.grass, BLOCK.dirt, BLOCK.cobble, BLOCK.planks, BLOCK.log, BLOCK.cloud,
+  BLOCK.obsidian, BLOCK.graviton, BLOCK.zenith, BLOCK.lightstone, BLOCK.glass,
+];
 
 export const CITADEL = {
   x: 0, z: -88, islandY: 96, radius: 22,

@@ -6,7 +6,7 @@ const RADIUS = 0.32;
 const HEIGHT = 1.8;
 const EYE = 1.62;
 const WALK = 5.2;
-const SPRINT = 7.4;
+const SNEAK = 2.15;
 const GRAVITY = 25;
 const GRAVITY_INVERTED = 17;
 const JUMP = 8.6;
@@ -25,6 +25,8 @@ export class Player {
     this.roll = 0;            // 0..PI current camera roll
     this.rollTarget = 0;
     this.grounded = false;
+    this.crouching = false;
+    this.crouch = 0;          // 0..1 eased crouch amount (eye height / speed)
     this.bob = 0;
     this.bobAmount = 0;
     this.stepAccum = 0;
@@ -42,13 +44,27 @@ export class Player {
   get upSign() { return this.gravSign; }
 
   spawn(x, z) {
-    const y = Math.max(1, this.world.surfaceAt(Math.floor(x), Math.floor(z)));
-    this.pos.set(x, y + 0.02, z);
+    this.gravSign = 1;
+    this.roll = 0; this.rollTarget = 0;
+    // Find the highest ground block anywhere under the spawn footprint (plus a
+    // ring) and stand 1.2 blocks above it, so feet never start inside a
+    // neighbouring block or clipped into a cliff face.
+    const bx = Math.floor(x), bz = Math.floor(z);
+    let ground = 1;
+    for (let dx = -2; dx <= 2; dx++)
+      for (let dz = -2; dz <= 2; dz++) {
+        const h = this.world.surfaceAt(bx + dx, bz + dz);
+        if (h > ground) ground = h;
+      }
+    let y = ground + 1.2;
+    let guard = 0;
+    while (this.collideAt(x, y, z) && guard++ < 48) y += 0.25;
+    this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
     this.yaw = 0;
     this.pitch = -0.06;
-    this.gravSign = 1;
-    this.roll = 0; this.rollTarget = 0;
+    this.crouch = 0;
+    this.crouching = false;
     this.grounded = true;
   }
 
@@ -75,8 +91,16 @@ export class Player {
     this.gravSign *= -1;
     this.rollTarget = this.gravSign < 0 ? Math.PI : 0;
     this.grounded = false;
-    // A little kick so the flip reads even when standing still.
-    this.vel.y += this.gravSign < 0 ? 2.2 : -2.2;
+    if (this.gravSign < 0) {
+      // Instant gravity lift: push the body clear of the ground blocks it now
+      // hangs from, then launch upward toward the sky islands.
+      this.pos.y += 1.25;
+      let guard = 0;
+      while (this.collideAt(this.pos.x, this.pos.y, this.pos.z) && guard++ < 32) this.pos.y += 0.2;
+      this.vel.y = Math.max(this.vel.y, 11);
+    } else {
+      this.vel.y = Math.min(this.vel.y, -2.2);
+    }
     return this.gravSign < 0;
   }
 
@@ -97,6 +121,18 @@ export class Player {
         for (let y = y0; y <= y1; y++) {
           if (this.world.isSolid(x, y, z)) return true;
         }
+    return false;
+  }
+
+  // Is there a solid block under the feet? Used by the sneak edge-lock.
+  hasSupport() {
+    const up = this.gravSign;
+    const probe = up > 0 ? this.pos.y - 0.06 : this.pos.y + 0.06;
+    const y = Math.floor(probe);
+    const r = RADIUS - 0.04;
+    for (const px of [this.pos.x - r, this.pos.x + r])
+      for (const pz of [this.pos.z - r, this.pos.z + r])
+        if (this.world.isSolid(Math.floor(px), y, Math.floor(pz))) return true;
     return false;
   }
 
@@ -158,9 +194,11 @@ export class Player {
     if (allowMove && (fwd || strafe)) {
       this._wish.addScaledVector(this._fwd, fwd).addScaledVector(this._right, strafe).normalize();
     }
-    const sprinting = keys.ShiftLeft || keys.ShiftRight;
-    const targetSpeed = (sprinting ? SPRINT : WALK);
-    const accel = this.grounded ? 34 : 9;
+    const crouching = allowMove && !!(keys.ShiftLeft || keys.ShiftRight);
+    this.crouching = crouching;
+    this.crouch += ((crouching ? 1 : 0) - this.crouch) * Math.min(1, dt * 12);
+    const targetSpeed = crouching ? SNEAK : WALK;
+    const accel = crouching ? 20 : this.grounded ? 34 : 9;
     const cur = Math.hypot(this.vel.x, this.vel.z);
     if (this._wish.lengthSq() > 0) {
       this.vel.x += (this._wish.x * targetSpeed - this.vel.x) * Math.min(1, accel * dt);
@@ -187,8 +225,14 @@ export class Player {
     }
 
     const fallStartY = this.pos.y;
+    // Classic sneak edge-lock: while crouched on the ground, refuse moves that
+    // would carry the body off the lip into empty air.
+    const hadSupport = this.grounded && this.hasSupport();
+    const oldX = this.pos.x, oldZ = this.pos.z;
     this.moveAxis('x', this.vel.x * dt, true);
+    if (crouching && hadSupport && !this.hasSupport()) { this.pos.x = oldX; this.vel.x = 0; }
     this.moveAxis('z', this.vel.z * dt, true);
+    if (crouching && hadSupport && !this.hasSupport()) { this.pos.z = oldZ; this.vel.z = 0; }
     const hitY = this.moveAxis('y', this.vel.y * dt, false);
     if (hitY) {
       const movingIntoSurface = Math.sign(this.vel.y) === -up;
@@ -225,9 +269,10 @@ export class Player {
     const bobY = Math.sin(this.bob * 2) * 0.035 * this.bobAmount;
     const bobX = Math.cos(this.bob) * 0.03 * this.bobAmount;
     const eyeSign = 1 - 2 * (this.roll / Math.PI);
+    const eyeHeight = EYE - 0.34 * this.crouch;
     this.eyePoint.set(
       this.pos.x + bobX * 0.5,
-      this.pos.y + eyeSign * (EYE + bobY),
+      this.pos.y + eyeSign * (eyeHeight + bobY),
       this.pos.z
     );
     this.camera.position.copy(this.eyePoint);
